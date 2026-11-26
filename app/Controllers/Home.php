@@ -1,0 +1,2952 @@
+<?php
+
+namespace App\Controllers;
+use App\Models\SignupModel;
+use CodeIgniter\HTTP\Response;
+use CodeIgniter\Cookie\Cookie;
+use Config\Services;
+
+use PHPMailer\PHPMailer\PHPMailer;
+use PHPMailer\PHPMailer\Exception;
+
+
+class Home extends BaseController
+{
+    protected $security;
+    protected $SignupModel;
+    protected $db;
+    protected $config;
+    public function __construct()
+    {
+        $SignupModel = model(SignupModel::class);
+        $this->session = \Config\Services::session();
+        $session = $this->session->start();
+        $security = \Config\Services::security();
+        $db = db_connect();
+    }
+
+    public function index()
+    {
+        return view('welcome_message');
+    }
+    
+    public function delete_data($id)
+    {
+        die('a');
+        $db = db_connect();
+        extract($_GET);
+        $sql = "SELECT * FROM users WHERE user_id='".$id."'";
+        $query = $db->query($sql);
+        $detail = $query->row();
+            print_r($detail);
+            die();
+        /*$sql1 = "DELETE FROM users Where user_id='".$id."'";
+        $query1 = $db->query($sql1);*/
+        
+        $str = $detail->profile_pic;
+        $parts = explode('/', $str);
+        echo $parts[0];
+        echo $parts[1];
+        die();
+        unlink($p);
+        
+        $sql2 = "DELETE FROM friend_request Where request_by='".$id."' OR request_to='".$id."'";
+        $query2 = $db->query($sql2);
+    }
+    
+    function orphane()
+    {
+        $db = db_connect();
+       /* $builder = $db->table('posts');
+        $builder->select('posts.*');
+        $builder->join('users', 'users.user_id = posts.user_id', 'left');
+        $builder->where('users.user_id', null); // Get only posts with no matching user
+        
+        $query = $builder->get();
+        $orphanPosts = $query->getResult();
+        print_r($orphanPosts);*/
+        $builder = $db->table('friend_request');
+        $builder->select('friend_request.*');
+        $builder->join('users', 'users.user_id = friend_request.request_by', 'left');
+        $builder->where('users.user_id', null); // Get only posts with no matching user
+        
+        $query = $builder->get();
+        $orphanPosts = $query->getResult();
+        echo "<pre>";
+        print_r($orphanPosts);
+        
+    }
+
+    public function login()
+    {
+        $session = session();
+        echo $session->get('isLoggedIn');
+        if(!$session->get('isLoggedIn'))
+        {
+           return view('login');
+        }
+        else
+        {
+            return redirect()->route('home');
+        }
+    }
+
+    public function dologin()
+    {
+        extract($_POST);
+        $session = session();
+        if($session->get('isLoggedIn'))
+        {
+            return redirect()->route('home');
+        }
+        else
+        {
+            $db = db_connect();
+            $SignupModel = model(SignupModel::class);
+            $arr = ['email'=>$email,'password'=>md5($password)];
+            $data = $SignupModel->where($arr)->first();
+            $sql = "SELECT * FROM users WHERE email='".$email."' AND password='".md5($password)."' AND username!='adminpanel'";
+            $query = $db->query($sql);
+            $count = $query->getNumRows();
+            if($count>0)
+            {
+                $row = $query->getRow();
+                if($row->account_status == '2')
+                {
+                    session()->setFlashdata('error','Votre compte a été supprimé.');
+                    return redirect()->route('login');
+                }
+                
+                $update_login1 = "UPDATE users SET last_logi='".time()."',login_status='Active',status='1' WHERE user_id='".$data['user_id']."'";
+                $query = $db->query($update_login1);
+                $ses_data = [
+                    'id' => $data['user_id'],
+                    'name' => $data['name'],
+                    'email' => $data['email'],
+                    'profile_pic'=>$data['profile_pic'],
+                    'isLoggedIn' => TRUE
+                ];
+
+                $session->set($ses_data);
+                if(isset($remember))
+                {  
+                    helper('cookie');
+                    $encrypter = \Config\Services::encrypter();
+                    $pass = $encrypter->encrypt($password);
+                    $em = $encrypter->encrypt($email);
+                    setcookie('auth_cookie','1',time() + 60*60*24*30);
+                    setcookie('auth_pass',$pass,time() + 60*60*24*30);
+                    setcookie('auth_id',$em,time() + 60*60*24*30);
+                }
+                return redirect()->route('home');
+            }
+            else
+            {
+                session()->setFlashdata('error','Adresse électronique ou mot de passe incorrect.');
+                return redirect()->route('login');
+            }
+        }
+    }
+    
+    
+    function user_activity()
+    {
+        $db = db_connect();
+        $sql = "SELECT * FROM users WHERE login_status='Active'";
+        $query = $db->query($sql);
+        $count = $query->getNumRows();
+        if($count>0)
+        {
+            $time = time();
+            $result = $query->getResult();
+            foreach($result as $res)
+            {
+                $last_logi = $res->last_logi;
+                $diff = (int)$time-(int)$last_logi;
+                if($diff>5000)
+                {
+                    $user_id = $res->user_id;
+                    $null = 'Deactive';
+                    $update_login1 = "UPDATE users SET status='0',login_status='".$null."',logout_time='".time()."' WHERE user_id='".$user_id."'";
+                    $query1 = $db->query($update_login1);
+                    
+                }
+            }
+        }
+        return true;
+    }
+    
+    
+    function update_login_time()
+    {
+        $session = session();
+        if(!$session->get('isLoggedIn'))
+        {
+           echo "loggedout";
+        }
+        $SignupModel = model(SignupModel::class);
+        $db = db_connect();
+        $user_id = $this->session->id;
+        $data['detail'] = $SignupModel->where('user_id',$user_id)->first();
+        $login_status = $data['detail']['login_status'];
+        if($login_status=='Active')
+        {
+            $update_login1 = "UPDATE users SET last_logi='".time()."' WHERE user_id='".$user_id."'";
+            $query1 = $db->query($update_login1);
+        }
+        else
+        {
+            echo "loggedout";
+        }
+    }
+
+    public function signup()
+    {
+        $db = db_connect();
+        $session = session();
+        if(!$session->get('isLoggedIn'))
+        {
+            $sql = "SELECT * FROM countries";
+            $query = $db->query($sql);
+            $result['result'] = $query->getResult();
+            return view('signup',$result);
+        }
+        else
+        {
+            return redirect()->route('home');
+        }
+    }
+    
+    public function dosignup()
+    {
+        $SignupModel = model(SignupModel::class);
+        extract($_POST);
+        $number = $phone_number;
+        $db = db_connect();
+        $randomNumber = rand(1000, 9999);
+        $username = $username . $randomNumber;
+
+        $sql = "SELECT * FROM users Where username ='".$username."'";
+        $query = $db->query($sql);
+        $result = $query->getResult();
+        if(!empty($result))
+        {
+            $data = array(
+                'name' => $name,
+                'email' => $email,
+                'number' => $number,
+                'code'=>$phone_code,
+                'country'=>$country,
+                'username' => $username
+            );
+            session()->setFlashdata('error',"Ce nom d'utilisateur existe déjà.");
+            return redirect()->route('signup')->withInput();
+        }
+        else
+        {
+            $sql = "SELECT * FROM users Where email ='".$email."'";
+            $query = $db->query($sql);
+            $result = $query->getResult();
+            if(!empty($result))
+            {
+               $data = array(
+                    'name' => $name,
+                    'email' => $email,
+                    'number' => $number,
+                    'code'=>$phone_code,
+                    'username' => $username
+                );
+                session()->setFlashdata('error',"Cette adresse e-mail existe déjà.");
+                return redirect()->route('signup')->withInput();
+            }
+            else
+            {
+                $validation = \Config\Services::validation();
+            
+                $rules = [
+                    'name' => 'required',
+                    'email' => 'required|valid_email|is_unique[users.email]',
+                    'phone_number' => 'required|numeric',
+                    'phone_code' => 'required',
+                    'gender'=>'required',
+                    'username' => 'required|is_unique[users.username]',
+                    'password' => [
+                        'label' => 'Password',
+                        'rules' => 'required|min_length[6]|regex_match[/^(?=.*[a-zA-Z])(?=.*\d)(?=.*[^a-zA-Z\d]).{6,}$/]',
+                        'errors' => [
+                            'regex_match' => 'Le mot de passe doit comporter au moins 6 caractères et inclure au moins une lettre, un chiffre et un symbole.'
+                        ]
+                    ],
+                    'country' => 'required',
+                ];
+                if (!$this->validate($rules)) {
+                    return redirect()->route('signup')->withInput()->with('errors', $validation->getErrors());
+                }
+                $SignupModel->save([
+                    'name' => $name,
+                    'email'  => $email,
+                    'gender'=>$gender,
+                    'phone'  => $number,
+                    'code'=>$phone_code,
+                    'username' => $username,
+                    'country'=>$country,
+                    'password'=>md5($password),
+                    'status'=>0,
+                    'added_date'=>date('Y-m-d')
+                ]);
+                
+                /*email sent*/
+                $mail = $email;
+                
+               
+            $mail = new PHPMailer(true);  
+
+            try {
+                $content = '<!DOCTYPE html>
+                <html>
+                  <head>
+                   <title>Registration</title>
+                   <meta charset="UTF-8">
+                   <meta http-equiv="Content-Type" content="text/html;">
+                   <link href="https://fonts.googleapis.com/css?family=Ubuntu+Condensed" rel="stylesheet">
+                   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+                   <link href="https://stackpath.bootstrapcdn.com/font-awesome/4.7.0/css/font-awesome.min.css" rel="stylesheet">
+                  </head>
+                  <body style="font-family: Ubuntu Condensed, sans-serif;">
+                      <div class="container">
+                         <div class="row">
+                            <div class="col"></div>
+                            <div class="col-sm-7">
+                               <div style="background-color:#eee; border:0px solid #eee; padding: 10px;">
+                                  <div class="row"><div class="col-sm-7">
+                                     <img src="'.base_url().'/assets/images/logo.png" style="height:55px;"/>
+                                  </div>
+                               </div>
+                            </div>
+                            <div style="background-color:; border:1px solid #eee; padding: 10px;">
+                                 <hr/>
+                               <p style="font-size:16px;" align="justify">
+                                  Bonjour '. $name .',
+                               </p>
+                              <p>Merci de votre inscription. Votre compte a bien été créé.</p>
+                               <p>Nom dutilisateur: '. esc($username).'</p>
+                               <p>Email: '. esc($email).'</p>
+                               <p>Vous pouvez désormais vous connecter à votre compte et commencer à utiliser nos services.</p>
+                               <p>Si vous nêtes pas inscrit à ce compte, veuillez ignorer cet e-mail.</p>
+                               <p>Salutations,<br><strong>Léquipe ITANOH</strong></p>
+                              <p style="font-size:18px;" align="justify">
+                              <br> 
+                              Direction:   +1 438-995-41 09 Bureau Canada<br> 
+                              Assistance: + 33 620-232 408  représentant France</b><br><br>
+                              Merci pour votre confiance !<br>
+                               </p>
+                               <hr/>
+                            </div>
+                            <div style="background-color:#eee; border:0px solid #CCC; padding: 10px;">Recevez des prières audio en nous écrivant surWhatsapp au +1438-995-4109</div>
+                            </div>
+                            <div class="col"></div>
+                         </div>
+                      </div>
+                   </body>
+                   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-w76A2z02tPqdjYQ+08mQZbNt3ap5fFyfXnEjCmvxjwElI9E+uNSjD8z4y4Ck2x3L" crossorigin="anonymous"></script>
+                </html>';
+                $message = $content;
+
+                $mail->isSMTP();  
+                $mail->SMTPDebug = 0;
+                $mail->Host         = 'smtp.gmail.com'; //smtp.google.com
+                $mail->SMTPAuth     = true;     
+                $mail->AuthType = 'LOGIN';
+                $mail->Username     = 'info.oceandegrace@gmail.com';  
+                $mail->Password     = 'sfxpyywwniiqjvxh';
+                $mail->SMTPSecure   = 'tls';  
+                $mail->Port         = 587;  
+                $mail->Subject      = "Merci de vous inscrire sur ITANOH";
+                $mail->Body         = $message;
+                $mail->setFrom('info.oceandegrace@gmail.com', 'itanoh');
+                $mail->addAddress($email);
+                $mail->SMTPOptions = array(
+                    'ssl' => array(
+
+                        'verify_peer' => false,
+
+                        'verify_peer_name' => false,
+
+                        'allow_self_signed' => true
+
+                    )
+
+                );  
+
+                $mail->isHTML(true);      
+
+                
+
+                if(!$mail->send()) {
+
+                   $error = $mail->printDebugger();
+
+                   session()->setFlashdata('error',$error);
+
+                   return redirect()->route('signup');
+
+                }
+
+                else {
+
+                    
+
+                    session()->setFlashdata('success','Inscrit avec succès.');
+
+                    return redirect()->route('signup');
+
+                }
+
+                
+
+            } catch (phpmailerException $e) {
+
+               //Pretty error messages from PHPMailer
+
+              session()->setFlashdata('error',$e->errorMessage());
+
+              return redirect()->route('signup');
+
+            } catch (Exception $e) {
+
+                session()->setFlashdata('error',$e->getMessage());
+
+            }
+
+            return redirect()->route('signup');
+
+            }
+        }
+    }
+    
+    
+    public function home()
+    {
+        $session = session();
+        if (!$session->get('isLoggedIn')) {
+            return view('login');
+        }
+
+        $SignupModel = model(SignupModel::class);
+        $db = db_connect();
+        $user_id = $session->get('id');
+        $data['detail'] = $SignupModel->where('user_id', $user_id)->first();
+
+        $city = $data['detail']['city'];
+        $country = $data['detail']['country'];
+        $state = $data['detail']['state'];
+
+        // Notifications
+        $data['read_msg'] = $db->table('notification')
+            ->where(['user_id' => $user_id, 'read_msg' => 0])
+            ->countAllResults() >= 1 ? 1 : 0;
+
+        // Friend IDs
+        $friend_ids = [];
+        $friends = $db->table('friend_request')
+            ->groupStart()
+                ->where('request_by', $user_id)
+                ->orWhere('request_to', $user_id)
+            ->groupEnd()
+            ->where('request_status', 1)
+            ->get()->getResult();
+
+        foreach ($friends as $frnd) {
+            if ($frnd->request_by != $user_id) {
+                $friend_ids[] = $frnd->request_by;
+            } elseif ($frnd->request_to != $user_id) {
+                $friend_ids[] = $frnd->request_to;
+            }
+        }
+
+        // Friend List
+        if (!empty($friend_ids)) {
+            $builder = $db->table('users');
+            $builder->whereIn('user_id', $friend_ids)
+                    ->where('account_status', '1');
+            $data['friend_list'] = $builder->get()->getResult();
+        }
+         $sugg_friend_ids = [];
+        $sugg = $db->table('friend_request')
+            ->groupStart()
+                ->where('request_by', $user_id)
+                ->orWhere('request_to', $user_id)
+            ->groupEnd()
+            ->get()->getResult();
+        foreach ($sugg as $frnds) {
+            if ($frnds->request_by != $user_id) {
+                $sugg_friend_ids[] = $frnds->request_by;
+            } elseif ($frnds->request_to != $user_id) {
+                $sugg_friend_ids[] = $frnds->request_to;
+            }
+        }
+
+        // People You May Know Suggestion
+        $suggestedBuilder = $db->table('users');
+        $suggestedBuilder->select('*')
+            ->where('account_status', '1')
+            ->whereNotIn('user_id', array_merge([$user_id], $sugg_friend_ids)) 
+            ->groupStart()
+                ->orWhere('city', $city)
+                ->orWhere('state', $state)
+                ->orWhere('country', $country)
+            ->groupEnd();
+
+        // Limit suggestions to, say, 10 users
+        $data['people_you_may_know'] = $suggestedBuilder->limit(3)->get()->getResult();
+       
+        // More logic (chat, posts, comments, groups...) should follow similarly optimized.
+        
+        return view('home', $data);
+    }
+    
+    public function getStates()
+    {
+        $db = db_connect();
+        extract($_POST);
+        $countryId = $country_id;
+        $states = "SELECT * FROM states WHERE country_id='".$countryId."'";
+        $query1 = $db->query($states);
+        $arr=$query1->getResult();
+        echo json_encode($arr);
+    }
+
+    public function getCities()
+    {
+        $db = db_connect();
+        extract($_POST);
+        $stateId = $state_id;
+        $states = "SELECT * FROM cities WHERE state_id='".$stateId."'";
+        $query1 = $db->query($states);
+        $arr=$query1->getResult();
+        echo json_encode($arr);
+    }
+
+    function get_conference_button_detail()
+    {
+        $db = db_connect();
+        $q = "SELECT * FROM site_setting Where button='conference'";
+        $query = $db->query($q);
+        if(!empty($query))
+        {
+            $row = $query->getRow();
+            if($row->show_hide==0)
+            { echo 'hide';}
+            else
+            { echo 'show';}
+        }
+        else
+        { echo 'hide'; }
+    }
+
+    public function logout()
+    {
+        $session = session();
+        $user_id = $this->session->id;
+        $db = db_connect();
+        $update_login1 = "UPDATE users SET status='0',login_status='Deactive',logout_time='".time()."' WHERE user_id='".$user_id."'";
+        $query = $db->query($update_login1);
+        if(!empty($query))
+        {
+            $session->destroy();
+        }
+        return redirect()->route('login');
+    }
+
+
+    public function loginwithocean()
+    {
+        extract($_POST);
+        $session = session();
+        $SignupModel = model(SignupModel::class);
+        $data = $SignupModel->where('email',$email)->first();
+        if(!empty($data))
+        {
+            $p = md5($password);
+            $arr = ['email'=>$email,'password'=>$p];
+            $db = db_connect();
+            $update_login1 = "SELECT * FROM users WHERE email='".$email."' AND password='".$p."' order by user_id DESC limit 1";
+            $query = $db->query($update_login1);
+            $count = $query->getNumRows();
+            if($count > 0)
+            {
+                $check = $query->getRow();
+                $ses_data = [
+                    'id' => $check->user_id,
+                    'name' => $check->name,
+                    'email' => $check->email,
+                    'profile_pic'=>$check->profile_pic,
+                    'isLoggedIn' => TRUE
+                ];
+
+                $url = 'https://oceandegrace.com/app-login/'.$email.'/'.$password;
+                $final_url = str_replace("@","___",$url);
+                $res = file_get_contents($final_url);
+
+                if($res!='0' && $res!='1' && $res!='2' && $res!='3')
+                {
+                    $session->set($ses_data);
+                }
+                elseif($res=='0')
+                {
+                    session()->setFlashdata('error','Veuillez saisir votre adresse e-mail et votre mot de passe.');
+                }
+                elseif($res=='1')
+                {
+                    session()->setFlashdata('error','Adresse électronique ou mot de passe incorrect.');
+                }
+                elseif($res=='2')
+                {
+                    session()->setFlashdata('error',"Adresse électronique non enregistrée dans l'océan.");
+                }
+                elseif($res=='3')
+                {
+                    session()->setFlashdata('error','Le mot de passe était incorrect.');   
+                }
+            }
+            else
+            {
+                session()->setFlashdata('error',"Veuillez saisir l'adresse e-mail et le mot de passe corrects.");
+            }
+        }
+        else
+        {
+            $url = 'https://oceandegrace.com/app-login/'.$email.'/'.$password;
+            $final_url = str_replace("@","___",$url);
+            $res = file_get_contents($final_url);
+            $db = db_connect();
+            if($res!='0' && $res!='1' && $res!='2' && $res!='3')
+            {
+                $response = json_decode($res);
+                $p = md5($response->password);
+                $date = date('Y-m-d');
+                $status = 1;
+                $c = 0;
+              
+                $sqlupdate = "INSERT INTO users(name,email,username,phone,password,status,added_date,place_lives,current_place,m_status,work_edu,address,profile_pic,cover_pic,friend_count,pwd_code,hobbies,bio,last_logi,logout_time) VALUES('".$response->nom_prenom."','".$response->email."','".$response->pseudo."','".$response->contact."','".$p."','".$status."','".$date."','','','','','','','','".$c."','','','','','')";
+                $query = $db->query($sqlupdate);
+                /*$SignupModel->save([
+                    'name' => $response->nom_prenom,
+                    'email'  => $response->email,
+                    'username' => $response->username,
+                    'phone'  => $response->contact,
+                    'password'=>$p,
+                    'status'=>1,
+                    'added_date'=>date('Y-m-d')
+                ]);*/
+                $arr = ['email'=>$response->email,'password'=>$p];
+                $check = $SignupModel->where($arr)->first();
+                $ses_data = [
+                    'id' => $check['user_id'],
+                    'name' => $check['name'],
+                    'email' => $check['email'],
+                    'profile_pic'=>$check['profile_pic'],
+                    'isLoggedIn' => TRUE
+                ];
+                $session->set($ses_data);
+            }
+            elseif($res=='0')
+            {
+                session()->setFlashdata('error','Veuillez saisir votre adresse e-mail et votre mot de passe.');
+            }
+            elseif($res=='1')
+            {
+                session()->setFlashdata('error','Adresse électronique ou mot de passe incorrect.');
+            }
+            elseif($res=='2')
+            {
+                session()->setFlashdata('error',"Adresse électronique non enregistrée dans l'océan.");
+            }
+            elseif($res=='3')
+            {
+                session()->setFlashdata('error',"Le mot de passe était incorrect.");   
+            }
+            else
+            {
+                session()->setFlashdata('error',"L'e-mail existe déjà.");
+            }
+        }
+    }
+
+    public function signupwithocean()
+    {
+        extract($_POST);
+        $resp = file_get_contents('https://oceandegrace.com/checksociallogin.php');
+        print_r($resp);
+        die();
+        $session = session();
+        $SignupModel = model(SignupModel::class);
+        if($resp!='not')
+        {
+            $response = json_decode($resp);
+            $email = $response->email;
+            $data = $SignupModel->where('email',$email)->first();
+            if(!empty($data))
+            {
+                $ses_data = [
+                    'id' => $data['user_id'],
+                    'name' => $data['name'],
+                    'email' => $data['email'],
+                    'profile_pic'=>$data['profile_pic'],
+                    'isLoggedIn' => TRUE
+                ];
+                $session->set($ses_data);
+                echo "login";
+            }
+            else
+            {
+                $SignupModel->save([
+                    'name' => $response->nom_prenom,
+                    'email'  => $email,
+                    'phone'  => $response->contact,
+                    'password'=>$response->password,
+                    'status'=>1,
+                    'added_date'=>date('Y-m-d')
+                ]);
+                $arr = ['email'=>$response->email,'password'=>$response->password];
+                $check = $SignupModel->where($arr)->first();
+                $ses_data = [
+                    'id' => $check['user_id'],
+                    'name' => $check['name'],
+                    'email' => $check['email'],
+                    'profile_pic'=>$check['profile_pic'],
+                    'isLoggedIn' => TRUE
+                ];
+                $session->set($ses_data);
+                echo 'login';
+            }
+        }
+        else
+        {
+            session()->setFlashdata('error','Veuillez vous connecter au site océanographique.');
+            echo "error";
+        }
+    }
+
+    public function profile()
+    {
+        $session = session();
+         $db = db_connect();
+        $SignupModel = model(SignupModel::class);
+        if(!$session->get('isLoggedIn'))
+        {
+           return redirect()->route('login');
+        }
+        $user_id = $this->session->id;
+        $data['detail'] = $SignupModel->where('user_id',$user_id)->first();
+        $user_country = $data['detail']['country'];
+        $user_state = $data['detail']['state'];
+        $user_city = $data['detail']['city'];
+        
+        $country_detail = "SELECT * FROM countries WHERE Country_ID='".$user_country."'";
+        $country_name_query = $db->query($country_detail);
+        
+        $country_row = $country_name_query->getRow();
+        $data['country_name'] = $country_row ? $country_row->Name : '--';
+        
+        $state_detail = "SELECT * FROM states WHERE id='".$user_state."'";
+        $state_name_query = $db->query($state_detail);
+        $state_row = $state_name_query->getRow();
+
+        $data['state_name'] = $state_row ? $state_row->name : '--';
+        
+        $city_detail = "SELECT * FROM cities WHERE id='".$user_city."'";
+        $city_name_query = $db->query($city_detail);
+        $city_row = $city_name_query->getRow();
+        $data['city_name'] = $city_row ? $city_row->name : '--';
+
+        $edu = "SELECT * FROM user_education Where uid='".$user_id."'";
+        $edu_query = $db->query($edu);
+        $data['education'] = $edu_query->getResult();
+
+        $work = "SELECT * FROM user_work Where uid='".$user_id."'";
+        $work_query = $db->query($work);
+        $data['work'] = $work_query->getResult();
+
+        $sql = "SELECT * FROM friend_request Where request_by='".$user_id."' OR request_to='".$user_id."'";
+        $query = $db->query($sql);
+        $result = $query->getResult();
+        foreach($result as $val)
+        {
+            $request_status = $val->request_status;
+            if($request_status == 1)
+            {
+                $frndlist = "SELECT * FROM users INNER JOIN friend_request ON users.user_id=friend_request.request_by OR users.user_id=friend_request.request_to Where friend_request.request_status='".$request_status."' AND users.account_status='1' AND users.user_id!='".$user_id."' AND (friend_request.request_to='".$user_id."' OR friend_request.request_by='".$user_id."') ORDER BY logout_time<last_logi DESC";
+                $frndquery = $db->query($frndlist);
+                $resultfrnd = $frndquery->getResult();
+                if(!empty($resultfrnd))
+                {
+                    $data['friend_list'] = $resultfrnd;
+                }
+            }
+        }
+        $post = "SELECT * FROM notification WHERE user_id='".$user_id."' AND read_msg=0";
+        $querypost = $db->query($post);
+        $count = $querypost->getNumRows();
+        if($count >= 1)
+        {
+            $data['read_msg'] = 1; //not read all
+        }
+        else
+        {
+            $data['read_msg'] = 0; //read all
+        }
+        
+        $country_sql = "SELECT * FROM countries";
+        $country_query = $db->query($country_sql);
+        $data['country'] = $country_query->getResult();
+        
+        $state_sql = "SELECT * FROM states WHERE country_id='".$user_country."'";
+        $state_query = $db->query($state_sql);
+        $data['states'] = $state_query->getResult();
+        
+        $city_sql = "SELECT * FROM cities WHERE state_id='".$user_state."'";
+        $city_query = $db->query($city_sql);
+        $data['cities'] = $city_query->getResult();
+
+        $sql = "SELECT * FROM live_stream WHERE live_status='live' AND live_status_button='1'";
+        $query = $db->query($sql);
+        $count = $query->getNumRows();
+        if($count > 0)
+        {
+            $live_status = 1;
+            $data['live_status'] = 1;
+        }
+       
+        return view('profile',$data);
+    }
+
+    public function add_education()
+    {
+        $session = session();
+        $user_id = $this->session->id;
+        extract($_POST);
+        $db = db_connect();
+        $sqlupdate = "INSERT INTO user_education(uid,school_name,course_name,passing_year) VALUES('".$user_id."','".$school."','".$class."','".$passing_year."')";
+        $query = $db->query($sqlupdate);
+        
+        $edu_id = $db->insertID();
+        $html = '';
+        if($type=='new')
+        {
+            $html = '<table class="table"><thead><tr><th>Institute/School</th><th>Course/Class</th><th>Year Of Passing</th><th></th></tr></thead><tbody id="edu-body"><tr class="education-'.$edu_id.'"><td>'.$school.'</td><td>'.$class.'</td><td>'.$passing_year.'</td><td><a href="javascript:void(0);" onclick="delete_education('.$edu_id.');" style="color: red;"><i class="fa-regular fa-circle-xmark"></i></a></td></tr></tbody></table>';
+        }
+        else
+        {
+             $html = '<tr class="education-'.$edu_id.'"><td>'.$school.'</td><td>'.$class.'</td><td>'.$passing_year.'</td><td><a href="javascript:void(0);" onclick="delete_education('.$edu_id.');" style="color: red;"><i class="fa-regular fa-circle-xmark"></i></a></td></tr>'; 
+        }
+        echo $html;
+    }
+
+    public function add_work()
+    {
+        $session = session();
+        extract($_POST);
+        $db = db_connect();
+        $from = date('Y-m-d',strtotime($from));
+        $to = date('Y-m-d',strtotime($to));
+        $sqlupdate = "INSERT INTO user_work(uid,company_name,designation,work_from,work_to) VALUES('".$user_id."','".$company."','".$designation."','".$from."','".$to."')";
+        $query = $db->query($sqlupdate);
+        $wid = $db->insertID();
+        $html = '';
+        if($type=='new')
+        {
+            $html = '<table class="table"><thead><tr><th>Company Name</th><th>Designation</th><th>Work From</th><th>Work To</th><th></th></tr></thead><tbody id="work-body"><tr class="work-'.$wid.'"><td>'.$company.'</td><td>'.$designation.'</td><td>'.$from.'</td><td>'.$to.'</td><td><a href="javascript:void(0);" onclick="delete_work('.$wid.');" style="color: red;"><i class="fa-regular fa-circle-xmark"></i></a></td></tr></tbody></table>';
+        }
+        else
+        {
+             $html = '<tr class="work-'.$wid.'"><td>'.$company.'</td><td>'.$designation.'</td><td>'.$from.'</td><td>'.$to.'</td><td><a href="javascript:void(0);" onclick="delete_work('.$wid.');" style="color: red;"><i class="fa-regular fa-circle-xmark"></i></a></td></tr>'; 
+        }
+        echo $html;
+    }
+
+    public function remove_hobby()
+    {
+        extract($_GET);
+         $SignupModel = model(SignupModel::class);
+        $user_id = $this->session->id;
+        $db = db_connect();
+        $detail = $SignupModel->where('user_id',$user_id)->first();
+        $H = $detail['hobbies'];
+        if($H!="")
+        {
+            $arr = explode(',',$H);
+            $pos = array_search($hobby, $arr);
+            if ($pos !== false) {
+                unset($arr[$pos]);
+            }
+            $ho = implode(',',$arr);
+            $sqlupdate = "UPDATE users SET hobbies='".$ho."' WHERE user_id='".$user_id."'";
+            $query = $db->query($sqlupdate);
+            return true;
+        }
+        else
+        {
+            return false;
+        }
+    }
+
+    public function profileupdate()
+    {
+        extract($_POST);
+       
+        $phone = $phone_number;
+        $code = $phone_code;
+        $session = session();
+        $SignupModel = model(SignupModel::class);
+        if(!$session->get('isLoggedIn'))
+        {
+           return redirect()->route('login');
+        }
+        $user_id = $this->session->id;
+        $db = db_connect();
+        $sql = "SELECT * FROM users Where user_id ='".$user_id."'";
+        $query = $db->query($sql);
+        $row = $query->getRow();
+        if(isset($name) && $name != '')
+        {  
+            if(!empty($query))
+            {
+                $sqlupdate = "UPDATE users SET name='".$name."', email='".$email."', phone='".$phone."',gender='".$gender."',code='".$code."',country='".$country."',state='".$state."',city='".$city."', address='".$address."',m_status='".$m_status."',work_edu='' WHERE user_id='".$user_id."'";
+                $query = $db->query($sqlupdate);
+                $sql = "SELECT * FROM users Where user_id ='".$user_id."'";
+                $query = $db->query($sql);
+                $row = $query->getRow();
+                $arr = ['name'=>$row->name,'gender'=>$row->gender,'phone'=>$row->phone,'code'=>$row->code,'country'=>$row->country,'state'=>$row->state,'city'=>$row->city,'address'=>$row->address,'status'=>$row->m_status];
+                echo json_encode($arr);
+            }
+        }
+        elseif(isset($bio))
+        {
+            $bio1 = addslashes(trim($bio));
+            $sqlupdate = "UPDATE users SET bio='".$bio1."' Where user_id='".$user_id."'";
+            $query = $db->query($sqlupdate);
+            return $bio;
+            // $session->setFlashdata('biosuccess','Bio successfully added.');
+        }
+        elseif(isset($hobbies) && $hobbies != '')
+        {
+            $hobby = $hobbies;
+            if($row->hobbies!="")
+            {
+                $hobbies = $row->hobbies.','.$hobbies;
+            }
+            else
+            {
+                $hobbies=$hobbies;
+            }
+            $sqlupdate = "UPDATE users SET hobbies='".$hobbies."' Where user_id='".$user_id."'";
+            $query = $db->query($sqlupdate);
+            echo $hobby;
+            // $session->setFlashdata('hobbysuccess','Hobby successfully added.');
+        }
+        // return redirect('profile');
+    }
+
+    public function remove_education()
+    {
+        $db = db_connect();
+        extract($_GET);
+        $sql1 = "DELETE FROM user_education Where edu_id='".$id."'";
+        $query1 = $db->query($sql1);
+    }
+
+    public function remove_work()
+    {
+        $db = db_connect();
+        extract($_GET);
+        $sql1 = "DELETE FROM user_work Where wid='".$id."'";
+        $query1 = $db->query($sql1);
+    }
+
+
+
+
+    public function profile_pic() //profile_pic()
+    {
+        $session = session();
+        $SignupModel = model(SignupModel::class);
+        if(!$session->get('isLoggedIn'))
+        {
+           return redirect()->route('login');
+        }
+        $user_id = $this->session->id;
+        $db = db_connect();
+        extract($_FILES);
+        $path = '';
+        $filePath = '';
+        $sqluser = "SELECT * FROM users Where user_id='".$user_id."'";
+        $queryuser = $db->query($sqluser);
+        $result = $queryuser->getRow();
+        $username = $result->username;
+        $folder_name1 = str_replace('.','_',$username);
+        $folder_name =  'imgs/'.$folder_name1;
+        $file = $this->request->getFile('file');
+        if($file->isValid() && ! $file->hasMoved())
+        {
+            $imageName = $file->getRandomName();
+            $path = $file->move($folder_name,$imageName);
+            $filePath = $folder_name . '/' . $imageName;
+            $sqlupdate = "UPDATE users SET profile_pic='".$filePath."' WHERE user_id='".$user_id."'";
+            $query = $db->query($sqlupdate);
+            if(!empty($query))
+            {
+                echo base_url() . '/' . $filePath; die;
+            }
+            else
+            {
+                echo "0"; die;
+            }
+        }
+        echo base_url() . '/' . $filePath;
+    }
+
+    public function cover_pic() //profile_pic()
+    {
+        $session = session();
+        $SignupModel = model(SignupModel::class);
+        if(!$session->get('isLoggedIn'))
+        {
+           return redirect()->route('login');
+        }
+        $user_id = $this->session->id;
+        $db = db_connect();
+        $sqluser = "SELECT * FROM users Where user_id='".$user_id."'";
+        $queryuser = $db->query($sqluser);
+        $result = $queryuser->getRow();
+        $username = $result->username;
+        $folder_name1 = str_replace('.','_',$username);
+        $folder_name =  'imgs/'.$folder_name1;
+        $file = $this->request->getFile('file');
+        if($file->isValid() && ! $file->hasMoved())
+        {
+            $imageName = $file->getRandomName();
+            $path = $file->move($folder_name,$imageName);
+            $filePath =  $folder_name . '/' . $imageName;
+            $sqlupdate = "UPDATE users SET cover_pic='".$filePath."' WHERE user_id='".$user_id."'";
+            $query = $db->query($sqlupdate);
+            echo base_url() . '/' . $filePath;
+        }
+    }
+
+    public function setting()
+    {
+        $session = session();
+        $SignupModel = model(SignupModel::class);
+        if(!$session->get('isLoggedIn'))
+        {
+           return redirect()->route('login');
+        }
+        $db = db_connect();
+        $user_id = $this->session->id;
+        $data['detail'] = $SignupModel->where('user_id',$user_id)->first();
+        /*friend list*/
+        $sql = "SELECT * FROM friend_request Where request_by='".$user_id."' OR request_to='".$user_id."'";
+        $query = $db->query($sql);
+        $result = $query->getResult();
+        foreach($result as $val)
+        {
+            $request_status = $val->request_status;
+            if($request_status == 1)
+            {
+                $frndlist = "SELECT * FROM users INNER JOIN friend_request ON users.user_id=friend_request.request_by OR users.user_id=friend_request.request_to Where friend_request.request_status='".$request_status."' AND users.user_id!='".$user_id."' AND (friend_request.request_to='".$user_id."' OR friend_request.request_by='".$user_id."') ORDER BY logout_time<last_logi DESC";
+                $frndquery = $db->query($frndlist);
+                $resultfrnd = $frndquery->getResult();
+                if(!empty($resultfrnd))
+                {
+                    $data['friend_list'] = $resultfrnd;
+                }
+                foreach($resultfrnd as $val)
+                {
+                    $sql = "SELECT * FROM `chats` INNER JOIN messge ON chats.id=messge.chat_id INNER JOIN users ON chats.sender_id=users.user_id WHERE chats.sender_id='".$val->user_id."' GROUP BY messge.id ORDER BY messge.id DESC LIMIT 1";
+                    $query = $db->query($sql);
+                    if(!empty($query))
+                    {
+                        $result = $query->getResult();
+                        $data['chat_data'] = $result;
+                    }
+                }
+            }
+        }
+        /*friend list*/
+        $sql = "SELECT * FROM live_stream WHERE live_status='live' AND live_status_button='1'";
+        $query = $db->query($sql);
+        $count = $query->getNumRows();
+        if($count == 0)
+        {}
+        else
+        {
+            $live_status = 1;
+            $data['live_status'] = 1;
+        }
+        return view('setting',$data);
+    }
+
+
+
+    public function updatesetting()
+    {
+        extract($_POST);
+        $session = session();
+        $SignupModel = model(SignupModel::class);
+        if(!$session->get('isLoggedIn'))
+        {
+           return redirect()->route('login');
+        }
+
+        $db = db_connect();
+        $sql = "SELECT * FROM users Where user_id ='".$user_id."'";
+        $query = $db->query($sql);
+        if(!empty($query))
+        {
+            $sqlupdate = "UPDATE users SET password='".md5($password_confirm)."' WHERE user_id='".$user_id."'";
+            $query = $db->query($sqlupdate);
+            if(!empty($query))
+            {
+                $data['detail'] = $SignupModel->where('user_id',$user_id)->first();
+                $data['detail1'] = "Password changed";
+                // return view('setting', $data);
+                $session->setFlashdata('success','Password successfully changed');
+                return redirect('setting');
+            }
+        }
+    }
+
+
+    public function checkpassword()
+    {
+        extract($_POST);
+        $session = session();
+        $SignupModel = model(SignupModel::class);
+        if(!$session->get('isLoggedIn'))
+        {
+           return redirect()->route('login');
+        }
+        $db = db_connect();
+        //$data1 = $session->get($ses_data);
+        $user_id = $this->session->id;
+        $sqlupdate = "SELECT * FROM users Where user_id ='".$user_id."' AND password='".md5($old_pass)."'";
+        $query = $db->query($sqlupdate);
+        $count = $query->getNumRows();
+        if($count == 1)
+        {
+            echo "1"; die;
+        }
+        else
+        {
+            echo "0"; die;
+        }
+    }
+
+    public function global_search($keyword=null)
+    {      
+        if(isset($_GET['keyword']))
+        {
+           $keyword = $_GET['keyword'];  
+        }
+        else
+        {
+            $keyword = $keyword; 
+        }
+
+        $session = session();
+        $SignupModel = model(SignupModel::class);
+        if(!$session->get('isLoggedIn'))
+        {
+           return redirect()->route('login');
+        }
+        $user_id = $this->session->id;
+        $db = db_connect();
+        $data['keyword'] = $keyword;
+        $peoplesql = "SELECT * FROM users WHERE name LIKE '".$keyword."%' AND user_id!='".$user_id."' AND user_id!='28' ORDER BY logout_time<last_logi DESC LIMIT 3";
+        $peoplequery = $db->query($peoplesql);
+        if(!empty($peoplequery))
+        {
+            $peopleresult = $peoplequery->getResult();
+            if(!empty($peopleresult))
+            {
+                $data['people'] = $peopleresult;
+            }
+        }
+        $postsql="SELECT * FROM `posts` WHERE post_content LIKE '".$keyword."%' LIMIT 3";
+        $postquery = $db->query($postsql);
+        if(!empty($postquery))
+        {
+            $postresult = $postquery->getResult();
+            if(!empty($postresult))
+            {
+                $data['post'] = $postresult;
+            }
+        }
+        $productsql = "SELECT * FROM product WHERE title LIKE '".$keyword."%' LIMIT 3";
+        $productquery = $db->query($productsql);
+        if(!empty($productquery))
+        {
+            $productresult = $productquery->getResult();
+            if(!empty($productresult))
+            {
+                $data['product'] = $productresult;
+            }
+        }
+
+        $groupsql ="SELECT * FROM `groups` WHERE `group_name` LIKE '".$keyword."%'";
+        $groupquery = $db->query($groupsql);
+        if(!empty($groupquery))
+        {
+            $groupresult = $groupquery->getResult();
+            if(!empty($groupresult))
+            {
+                $data['group'] = $groupresult;
+            }
+        }
+        return view('search-result', $data);
+    }
+
+    public function search($type,$keyword)
+    {
+        $session = session();
+        $SignupModel = model(SignupModel::class);
+        if(!$session->get('isLoggedIn'))
+        {
+           return redirect()->route('login');
+        }
+        $user_id = $this->session->id;
+        $db = db_connect();
+        $data['detail'] = $SignupModel->where('user_id',$user_id)->first();
+        $data['keyword'] = $keyword;
+        $data['type'] = $type;
+        if($type=='all')
+        {
+            $peoplesql = "SELECT * FROM users WHERE name LIKE '".$keyword."%' AND user_id!='".$user_id."' AND user_id!='28' ORDER BY logout_time<last_logi DESC";
+            $peoplequery = $db->query($peoplesql);
+            if(!empty($peoplequery))
+            {
+                $peopleresult = $peoplequery->getResult();
+                if(!empty($peopleresult))
+                {
+                    $data['people'] = $peopleresult;
+                }
+            }
+        }
+        else
+        {
+            if($type=='people')
+            {
+                $peoplesql = "SELECT * FROM users WHERE name LIKE '".$keyword."%' AND user_id!='".$user_id."' AND user_id!='28' ORDER BY logout_time<last_logi DESC";
+                $peoplequery = $db->query($peoplesql);
+                if(!empty($peoplequery))
+                {
+                    $peopleresult = $peoplequery->getResult();
+                    if(!empty($peopleresult))
+                    {
+                        $data['people'] = $peopleresult;
+                    }
+                }
+            }
+            if($type=='group')
+            {
+                $groupsql ="SELECT * FROM `groups` WHERE `group_name` LIKE '".$keyword."%'";
+                $groupquery = $db->query($groupsql);
+                if(!empty($groupquery))
+                {
+                    $groupresult = $groupquery->getResult();
+                    if(!empty($groupresult))
+                    {
+                        $data['group'] = $groupresult;
+                    }
+                }
+            }
+            if($type=='marketplace')
+            {
+                $productsql = "SELECT * FROM product WHERE title LIKE '".$keyword."%'";
+                $productquery = $db->query($productsql);
+                if(!empty($productquery))
+                {
+                    $productresult = $productquery->getResult();
+                    if(!empty($productresult))
+                    {
+                        $data['product'] = $productresult;
+                    }
+                }
+            }
+        }
+        return view('result',$data);
+    }
+
+    public function search_friend($keyword=null)
+    {   
+        if(isset($_GET['keyword']))
+        {
+           $keyword = $_GET['keyword'];  
+        }
+        else
+        {
+            $keyword = $keyword; 
+        }
+        $session = session();
+        $SignupModel = model(SignupModel::class);
+        if(!$session->get('isLoggedIn'))
+        {
+           return redirect()->route('login');
+        }
+        $user_id = $this->session->id;
+        $db = db_connect();
+        $sql = "SELECT * FROM users WHERE name LIKE '".$keyword."%' AND user_id!='".$user_id."' AND user_id!='28' ORDER BY logout_time<last_logi DESC";
+        $query = $db->query($sql);
+        if(!empty($query))
+        {
+
+            $result = $query->getResult();
+            if(!empty($result))
+            {
+                $data['srch_data'] = $result;
+                echo $result1 = json_encode($result);
+            }
+        }
+        else
+        {
+            echo "0"; die;
+        }
+    }
+
+    public function peope_may_know()
+    {
+        $session = session();
+        $SignupModel = model(SignupModel::class);
+        if(!$session->get('isLoggedIn'))
+        {
+           return redirect()->route('login');
+        }
+        $db = db_connect();
+        $user_id = $this->session->id;
+        $data['detail'] = $SignupModel->where('user_id',$user_id)->first();
+        $post = "SELECT * FROM notification WHERE user_id='".$user_id."' AND read_msg=0";
+        $querypost = $db->query($post);
+        $count = $querypost->getNumRows();
+        if($count >= 1)
+        {
+            $data['read_msg'] = 1; //not read all
+        }
+        else
+        {
+            $data['read_msg'] = 0; //read all
+        }
+        $sql = "SELECT * FROM friend_request Where request_by='".$user_id."' OR request_to='".$user_id."'";
+        $query = $db->query($sql);
+        $result = $query->getResult();
+        foreach($result as $val)
+        {
+            $request_status = $val->request_status;
+            if($request_status == 1)
+            {
+                $frndlist = "SELECT * FROM users INNER JOIN friend_request ON users.user_id=friend_request.request_by OR users.user_id=friend_request.request_to Where friend_request.request_status='".$request_status."' AND users.account_status='1' AND users.user_id!='".$user_id."' AND (friend_request.request_to='".$user_id."' OR friend_request.request_by='".$user_id."') ORDER BY logout_time<last_logi DESC";
+                // AND users.verify_status='1'
+                $frndquery = $db->query($frndlist);
+                $resultfrnd = $frndquery->getResult();
+                if(!empty($resultfrnd))
+                {
+                    $data['friend_list'] = $resultfrnd;
+                }
+            }
+            elseif($request_status == 0)
+            {
+                // $reqquery = "SELECT * FROM users INNER JOIN friend_request ON users.user_id=friend_request.request_by Where request_status='".$request_status."' AND users.user_id!='".$user_id."' AND friend_request.request_to='".$user_id."' AND users.verify_status='1'";
+                $reqquery = "SELECT * FROM users INNER JOIN friend_request ON users.user_id=friend_request.request_by Where request_status='".$request_status."' AND users.user_id!='".$user_id."' AND friend_request.request_to='".$user_id."'";
+                $dataquery = $db->query($reqquery);
+                $resultquy = $dataquery->getResult();
+                if(!empty($resultquy))
+                {
+                    $data['friend_re'] = $resultquy;
+                }
+
+                $reqquery = "SELECT * FROM users INNER JOIN friend_request ON users.user_id=friend_request.request_to Where friend_request.request_status='0' AND friend_request.request_by='".$user_id."'";
+                $dataquery = $db->query($reqquery);
+                $resultquy = $dataquery->getResult();
+                if(!empty($resultquy))
+                {
+                    $data['friend_by'] = $resultquy;
+                }
+            }
+        }
+        $m_id1 = array();
+        $m_id = array();
+        $new_id = array();
+        $remove_id = array();
+        $idu = array();
+        $u_id = array();
+        $fr_id = array();
+        $fr_id1 = array();
+        $result1 = array();
+
+        $sql = "SELECT * FROM users Where user_id!='".$user_id."'";
+        $query = $db->query($sql);
+        $result = $query->getResult();
+        foreach($result as $val)
+        {
+            $idu[] = $val->user_id;
+        }
+        $u_id = array();
+        $sql = "SELECT * FROM users";
+        $query = $db->query($sql);
+        $result = $query->getResult();
+        foreach($result as $val)
+        {
+            $u_id[] = $val->user_id;
+        }
+        $check_friend = "SELECT * FROM friend_request Where request_by='".$user_id."' OR request_to='".$user_id."'";
+        $query = $db->query($check_friend);
+        $result = $query->getResult();
+        $count = $query->getNumRows();
+        if($count>0)
+        {
+            foreach($result as $status)
+            {
+                $fr_status = $status->request_status;
+                $fr_id[] .= $status->request_by;
+                $fr_id1[] .= $status->request_to;
+            }
+        }
+        if($fr_id == null && $fr_id1 == null)
+        {
+            $sql1 = "SELECT * FROM users Where user_id!='".$user_id."'";
+            $query1 = $db->query($sql1);
+            $result1[] = $query1->getResult();
+            if(!empty($result1))
+            {
+                $data['peope_may_know'] = $result1;
+            }
+        }
+        else
+        {
+            $remove_friend_list = "SELECT * FROM remove_frnd Where remove_by='".$user_id."' AND remove_status='1'";
+            $remove_friend_query = $db->query($remove_friend_list);
+            $remove_friend_result = $remove_friend_query->getResult();
+            foreach($remove_friend_result as $remove_friend_value)
+            {
+                $remove_id[] = $remove_friend_value->remove_to;
+            }
+            if($remove_id != null)
+            {
+                $m_id1 = array_merge($fr_id, $fr_id1);
+                $m_id = array_merge($remove_id,$m_id1);
+            }
+            else
+            {
+                $m_id = array_merge($fr_id, $fr_id1);
+            }
+            $new_id = array_diff($u_id,$m_id);
+            foreach($new_id as $vales)
+            {
+                $sql1 = "SELECT * FROM users Where user_id='".$vales."' AND user_id!='28'";
+                $query1 = $db->query($sql1);
+                $result1[] = $query1->getResult();
+                if(!empty($result1))
+                {
+                    $data['peope_may_know'] = $result1;
+                }
+            }
+        }
+        return view('friends', $data);
+    }
+
+
+
+    
+
+
+
+    public function friend_list()
+
+
+
+    {
+
+
+
+        $session = session();
+
+
+
+        $SignupModel = model(SignupModel::class);
+
+
+
+        if(!$session->get('isLoggedIn'))
+
+
+
+        {
+
+
+
+           return redirect()->route('login');
+
+
+
+        }
+
+
+
+        $db = db_connect();
+
+        $user_id = $this->session->id;
+
+
+
+
+
+
+
+        $sql = "SELECT * FROM friend_request Where request_by='".$user_id."' OR request_to='".$user_id."'";
+
+
+
+        $query = $db->query($sql);
+
+
+
+        $result = $query->getResult();
+
+
+
+
+
+
+
+        /*friend list*/
+
+
+
+        foreach($result as $val)
+
+
+
+        {
+
+
+
+            $request_status = $val->request_status;
+
+
+
+            if($request_status == 1)
+
+
+
+            {
+
+
+
+                $frndlist = "SELECT * FROM users INNER JOIN friend_request ON users.user_id=friend_request.request_by OR users.user_id=friend_request.request_to Where friend_request.request_status='".$request_status."' AND users.user_id!='".$user_id."' AND users.account_status='1' AND (friend_request.request_to='".$user_id."' OR friend_request.request_by='".$user_id."') ORDER BY logout_time<last_logi DESC";
+
+
+
+
+
+
+
+                $frndquery = $db->query($frndlist);
+
+
+
+                $resultfrnd = $frndquery->getResult();
+
+
+
+                if(!empty($resultfrnd))
+
+
+
+                {
+
+
+
+                    $data['friend_list'] = $resultfrnd;
+
+
+
+                }
+
+
+
+
+
+
+
+                foreach($resultfrnd as $val)
+
+
+
+                {
+
+
+
+                    $sql = "SELECT * FROM `chats` INNER JOIN messge ON chats.id=messge.chat_id INNER JOIN users ON chats.sender_id=users.user_id WHERE chats.sender_id='".$val->user_id."' GROUP BY messge.id";
+
+
+
+                    $query = $db->query($sql);
+
+
+
+
+
+
+
+                    if(!empty($query))
+
+
+
+                    {
+
+
+
+                        $result = $query->getResult();
+
+
+
+                        $data['chat_data'] = $result;
+
+
+
+                    }
+
+
+
+                }
+
+
+
+                
+
+
+
+            }
+
+
+
+            elseif($request_status == 0)
+
+
+
+            {
+
+
+
+                $reqquery = "SELECT * FROM users INNER JOIN friend_request ON users.user_id=friend_request.request_by Where request_status='".$request_status."' AND users.user_id!='".$user_id."' AND friend_request.request_to='".$user_id."'";
+
+
+
+
+
+
+
+                $dataquery = $db->query($reqquery);
+
+
+
+                $resultquy = $dataquery->getResult();
+
+
+
+                if(!empty($resultquy))
+
+
+
+                {
+
+
+
+                    $data['friend_re'] = $resultquy;
+
+
+
+                }
+
+
+
+            }
+
+
+
+        }
+
+
+
+        /*friend list*/
+
+
+
+        return view('friend-list', $data);
+
+
+
+    }
+
+    public function friends_list()
+
+    {
+
+        $session = session();
+
+        $SignupModel = model(SignupModel::class);
+
+            $db = db_connect();
+
+            $user_id = $this->session->id;
+
+        $sql = "SELECT * FROM friend_request Where request_by='".$user_id."' OR request_to='".$user_id."'";
+
+        $query = $db->query($sql);
+
+        $result = $query->getResult();
+
+        foreach($result as $val)
+
+        {
+
+            $request_status = $val->request_status;
+
+            if($request_status == 1)
+
+            {
+
+                $frndlist = "SELECT * FROM users INNER JOIN friend_request ON users.user_id=friend_request.request_by OR users.user_id=friend_request.request_to Where friend_request.request_status='".$request_status."' AND users.user_id!='".$user_id."' AND (friend_request.request_to='".$user_id."' OR friend_request.request_by='".$user_id."') ORDER BY logout_time<last_logi DESC";
+
+                $frndquery = $db->query($frndlist);
+
+                $resultfrnd = $frndquery->getResult();
+
+                if(!empty($resultfrnd))
+
+                {
+
+                    return $resultfrnd;
+
+                }
+
+            }
+
+        }
+
+    }
+
+
+
+    public function add_friend()
+    {
+        extract($_GET);
+        $session = session();
+        $SignupModel = model(SignupModel::class);
+        if(!$session->get('isLoggedIn'))
+        {
+           return redirect()->route('login');
+        }
+        $db = db_connect();
+        //$data1 = $session->get($ses_data);
+        $user_id = $this->session->id;
+        $sqlupdate = "SELECT * FROM users Where user_id ='".$user_id."'";
+        $query = $db->query($sqlupdate);
+        if(!empty($query))
+        {
+            $sel = "SELECT * FROM friend_request Where request_by='".$user_id."' AND request_to='".$friend_id."'";
+            $query = $db->query($sel);
+            $count = $query->getNumRows();
+            if($count == 1)
+            {}
+            else
+            {
+                $sqlupdate = "INSERT INTO friend_request(request_by,request_to) VALUES('".$user_id."','".$friend_id."')";
+                $query = $db->query($sqlupdate);
+                $sql = "INSERT INTO `notification`(`sender_id`,`user_id`,`type_of_notification`) VALUES ('".$user_id."','".$friend_id."','Friend requests')";
+                $queryPost = $db->query($sql);
+                if(!empty($query))
+                {
+                    $sql = "SELECT * FROM users";
+                    $query = $db->query($sql);
+                    $result = $query->getResult();
+                    if(!empty($result))
+                    {
+                        echo '1';
+                    }
+                }
+            }
+        }
+    }
+
+
+
+    public function request_confirm()
+
+
+
+    {
+
+
+
+        $session = session();
+
+
+
+        $SignupModel = model(SignupModel::class);
+
+
+
+        if(!$session->get('isLoggedIn'))
+
+
+
+        {
+
+
+
+           return redirect()->route('login');
+
+
+
+        }
+
+
+
+        $db = db_connect();
+
+
+
+
+
+
+
+        //$data1 = $session->get($ses_data);
+
+
+
+        $user_id = $this->session->id;
+
+
+
+
+
+
+
+        extract($_GET);
+
+
+
+
+
+
+
+        $sql = "UPDATE friend_request SET request_status='1' WHERE request_by='".$confirm_id."' AND request_to='".$user_id."'";
+
+
+
+        $query = $db->query($sql);
+
+
+
+        if(!empty($query))
+
+
+
+        {
+
+            
+
+            
+
+            
+
+                $sql2 = "INSERT INTO `notification`(`sender_id`,`user_id`,`type_of_notification`) VALUES ('".$user_id."','".$confirm_id."','Friend requests accept')";
+
+
+
+                $queryPost2 = $db->query($sql2);
+
+/*
+
+            $sqlchat = "INSERT INTO `chats`(`sender_id`, `receiver_id`) VALUES ('".$confirm_id."','".$user_id."')";
+
+            $query = $db->query($sqlchat);
+
+
+
+            $last_chat_id = $db->insertID();
+
+            $sqlmessage= "INSERT INTO `messge`(`chat_id`, `sender_id`, `msg`) VALUES ('".$last_chat_id."','".$confirm_id."',base64_decode('hi'))";
+
+
+
+            $query = $db->query($sqlmessage);*/
+
+
+
+            echo "1"; die;
+
+
+
+        }
+
+
+
+        else
+
+
+
+        {
+
+
+
+            echo "0"; die;
+
+
+
+        }
+
+
+
+    }
+
+
+
+   public function friends_profile($username)
+    {
+        $session = session();
+        $SignupModel = model(SignupModel::class);
+        if(!$session->get('isLoggedIn'))
+        {
+           return redirect()->route('login');
+        }
+        $user_id = $this->session->id;
+        $db = db_connect();
+        $data['detail'] = $SignupModel->where('user_id',$user_id)->first();
+        $sql = "SELECT * FROM users INNER JOIN friend_request ON users.user_id=friend_request.request_by OR users.user_id=friend_request.request_to Where users.username='".$username."' AND users.account_status='1' AND (friend_request.request_by='".$user_id."' OR friend_request.request_to='".$user_id."') GROUP BY users.user_id";
+        $query = $db->query($sql);
+        $count = $query->getNumRows();
+        if($count > 0)
+        {
+            $result = $query->getResult();
+            // $result = $query->getRow();
+            foreach ($result as $res) {
+                $uid = $res->user_id;
+                $res->code = md5($uid);
+            }
+            $data['profile_data'] = $result;
+        }
+        elseif($count == 0)
+        {
+            $sql = "SELECT * FROM users Where username='".$username."' GROUP BY user_id";
+            $query = $db->query($sql);
+            $result = $query->getResult();
+            foreach ($result as $res) {
+                $uid = $res->user_id;
+                $res->code = base64_encode($uid);
+            }
+            $data['profile_data'] = $result;
+        }
+        // echo "<pre>";
+        if($data['profile_data'][0]->account_status!=1)
+        {
+            return redirect('deleted-profile');
+        }
+       
+        $sql = "SELECT * FROM friend_request Where request_by='".$user_id."' OR request_to='".$user_id."'";
+        $query = $db->query($sql);
+        $result = $query->getResult();
+        /*friend list*/
+        foreach($result as $val)
+        {
+            $request_status = $val->request_status;
+            if($request_status == 1)
+            {
+                $frndlist = "SELECT * FROM users INNER JOIN friend_request ON users.user_id=friend_request.request_by OR users.user_id=friend_request.request_to Where friend_request.request_status='".$request_status."' AND users.account_status='1' AND users.user_id!='".$user_id."' AND (friend_request.request_to='".$user_id."' OR friend_request.request_by='".$user_id."') ORDER BY logout_time<last_logi DESC";
+                $frndquery = $db->query($frndlist);
+                $resultfrnd = $frndquery->getResult();
+                if(!empty($resultfrnd))
+                {
+                    $data['friend_list'] = $resultfrnd;
+                }
+            }
+            elseif($request_status == 0)
+            {
+                $reqquery = "SELECT * FROM users INNER JOIN friend_request ON users.user_id=friend_request.request_by Where request_status='".$request_status."' AND users.account_status='1' AND users.user_id!='".$user_id."' AND friend_request.request_to='".$user_id."'";
+                $dataquery = $db->query($reqquery);
+                $resultquy = $dataquery->getResult();
+                if(!empty($resultquy))
+                {
+                    $data['friend_re'] = $resultquy;
+                }
+            }
+        }
+       
+        return view('friends-profile',$data);
+    }
+
+
+
+    
+
+
+
+    public function remove_friend()
+
+
+
+    {
+
+
+
+        $session = session();
+
+
+
+        $SignupModel = model(SignupModel::class);
+
+
+
+        if(!$session->get('isLoggedIn'))
+
+
+
+        {
+
+
+
+           return redirect()->route('login');
+
+
+
+        }
+
+
+
+        $db = db_connect();
+
+
+
+
+
+
+
+        //$data1 = $session->get($ses_data);
+
+
+
+        $user_id = $this->session->id;
+
+
+
+
+
+
+
+        extract($_GET);
+
+
+
+
+
+
+
+        $sql = "SELECT * FROM users Where user_id='".$remove_friend."'";
+
+
+
+        $query = $db->query($sql);
+
+
+
+        if(!empty($query))
+
+
+
+        {
+
+
+
+            $sql1 = "INSERT INTO `remove_frnd`(`remove_by`, `remove_to`, `remove_status`) VALUES ('".$user_id."','".$remove_friend."','1')";
+
+
+
+            $query1 = $db->query($sql1);
+
+
+
+            if(!empty($query1))
+
+
+
+            {
+
+
+
+                echo "1"; die;
+
+
+
+            }
+
+
+
+            else
+
+
+
+            {
+
+
+
+                echo "0"; die;
+
+
+
+            }
+
+
+
+        }
+
+
+
+        else
+
+
+
+        {
+
+
+
+            echo "0";
+
+
+
+        }
+
+
+
+    }
+
+
+
+    public function delete_request()
+
+    {
+
+        $session = session();
+
+        $SignupModel = model(SignupModel::class);
+
+        if(!$session->get('isLoggedIn'))
+
+        {
+
+           return redirect()->route('login');
+
+        }
+
+        $db = db_connect();
+
+        $user_id = $this->session->id;
+
+        extract($_GET);
+
+        $sql = "SELECT * FROM users Where user_id='".$delete_req."'";
+
+        $query = $db->query($sql);
+
+        if(!empty($query))
+
+        {
+
+            $sql1 = "DELETE FROM friend_request Where request_by='".$user_id."' AND request_to='".$delete_req."' AND request_status = '0'";
+
+            $query1 = $db->query($sql1);
+
+            if(!empty($query1))
+
+            {
+
+                echo "1";
+
+            }
+
+            else
+
+            {
+
+                echo "0";
+
+            }
+
+        }
+
+        else
+
+        {
+
+            echo "0";
+
+        }
+
+    }
+
+
+
+    public function remove_request()
+
+
+
+    {
+
+
+
+        $session = session();
+
+
+
+        $SignupModel = model(SignupModel::class);
+
+
+
+        if(!$session->get('isLoggedIn'))
+
+
+
+        {
+
+
+
+           return redirect()->route('login');
+
+
+
+        }
+
+
+
+        $db = db_connect();
+
+
+
+
+
+
+
+        //$data1 = $session->get($ses_data);
+
+
+
+        $user_id = $this->session->id;
+
+
+
+
+
+
+
+        extract($_GET);
+
+
+
+
+
+
+
+        $sql = "SELECT * FROM users Where user_id='".$delete_req."'";
+
+
+
+        $query = $db->query($sql);
+
+
+
+        if(!empty($query))
+
+
+
+        {
+
+
+
+            $sql1 = "DELETE FROM friend_request Where request_by='".$user_id."' AND request_to='".$delete_req."' AND request_status = '0'";
+
+
+
+            $query1 = $db->query($sql1);
+
+
+
+            if(!empty($query1))
+
+
+
+            {
+
+
+
+                echo "1";
+
+
+
+            }
+
+
+
+            else
+
+
+
+            {
+
+
+
+                echo "0";
+
+
+
+            }
+
+
+
+        }
+
+
+
+        else
+
+
+
+        {
+
+
+
+            echo "0";
+
+
+
+        }
+
+
+
+    }
+
+
+
+    public function forget_password()
+    {
+        $session = session();
+        if(!$session->get('isLoggedIn'))
+        {
+            return view('forget-password');
+        }
+        else
+        {
+            return redirect()->route('home');
+        }
+    }
+
+
+
+    public function phpinfo()
+
+    {
+
+        $to = 'primo.aishwaryabairagi@gmail.com';
+
+        $subject = 'Test message';
+
+        $message = 'Hello test';
+
+        $headers = 'From: info.oceandegrace@gmail.com' . "\r\n" .
+
+        'Reply-To: info.oceandegrace@gmail.com' . "\r\n" .
+
+        'X-Mailer: PHP/' . phpversion();
+
+        if(mail($to, $subject, $message, $headers))
+
+        {
+
+            echo "send";
+
+        }
+
+        else{
+
+            echo "not";
+
+        }
+
+        phpinfo();
+
+    }
+
+    function createRandomPassword() { 
+
+        $chars = "abcdefghijkmnopqrstuvwxyz023456789"; 
+
+        srand((double)microtime()*1000000); 
+
+        $i = 0; 
+
+        $pass = '' ; 
+
+        while ($i <= 5) { 
+
+            $num = rand() % 33; 
+
+            $tmp = substr($chars, $num, 1); 
+
+            $pass = $pass . $tmp; 
+
+            $i++; 
+
+        } 
+
+        return strtoupper($pass);
+    }
+
+
+    public function send_link()
+
+    {
+
+        extract($_POST);
+
+        $db = db_connect();
+
+        $sql = "SELECT * FROM users Where email='".$email."'";
+
+        $query = $db->query($sql);
+
+        if ($query->getNumRows() > 0) 
+        {
+
+            $pass1 = $this->createRandomPassword();
+            
+
+            $sql="UPDATE users set pwd_code='".$pass1."' Where email='".$email."'";
+
+            $query = $db->query($sql);
+
+            $subject = "Le lien pour modifier votre mot de passe se trouve ci-dessous.";
+
+            $mail = new PHPMailer(true);  
+
+            try {
+
+                $url = base_url().'/reset-code';
+
+                $content = '
+                    <!DOCTYPE html>
+                    <html>
+                    <head>
+                    <meta charset="UTF-8">
+                    </head>
+                    
+                    <body style="font-family: Arial, sans-serif; background-color:#f4f6f8; padding:20px;">
+                    
+                    <div style="max-width:600px; margin:auto; background:#ffffff; border-radius:8px; overflow:hidden;">
+                    
+                        <!-- Header with Logo -->
+                        <div style="background-color:#eeeeee; padding:15px;">
+                            <img src="'.base_url().'/assets/images/logo.png" style="height:50px;">
+                        </div>
+                    
+                        <!-- Body Content -->
+                        <div style="padding:20px; color:#333; line-height:1.6;">
+                            
+                            <h2 style="color:#2c3e50;">Demande de réinitialisation du mot de passe</h2>
+                            
+                            <p>Cher utilisateur,</p>
+                            
+                            <p>Nous avons reçu une demande de réinitialisation de votre mot de passe. Vous pouvez le réinitialiser en cliquant sur le bouton ci-dessous :</p>
+                            
+                            <p style="text-align:center; margin:25px 0;">
+                                <a href="'.$url.'" 
+                                   style="background-color:#3498db; color:#ffffff; padding:12px 20px; text-decoration:none; border-radius:5px; display:inline-block;">
+                                   Réinitialiser le mot de passe
+                                </a>
+                            </p>
+                            
+                            <p>Ou utilisez le code de vérification suivant :</p>
+                            
+                            <h3 style="text-align:center; letter-spacing:2px; color:#e74c3c;">
+                                '.strtoupper($pass1).'
+                            </h3>
+                            
+                            <p>Ce code est valable pour une durée limitée uniquement.</p>
+                            
+                            <p>Si vous n\'avez pas demandé cette action, veuillez ignorer cet e-mail ou contacter notre support.</p>
+                            
+                            <br>
+                            
+                            <p>Cordialement,<br>
+                            <strong>Équipe ITANOH</strong></p>
+                    
+                            <hr>
+                    
+                            <p style="font-size:12px; color:#777;">
+                                Direction: +1 438-995-4109 (Canada)<br>
+                                Assistance: +33 620-232 408 (France)
+                            </p>
+                    
+                        </div>
+                    
+                        <!-- Footer -->
+                        <div style="background-color:#eeeeee; padding:10px; font-size:12px; text-align:center; color:#666;">
+                            Recevez des prières audio via WhatsApp au +1 438-995-4109
+                        </div>
+                    
+                    </div>
+                    
+                    </body>
+                    </html>
+                    ';
+                $message = $content;
+
+                $mail->isSMTP();  
+                $mail->SMTPDebug = 0;
+                $mail->Host         = 'smtp.gmail.com'; //smtp.google.com
+                $mail->SMTPAuth     = true;     
+                $mail->AuthType = 'LOGIN';
+                $mail->Username     = 'info.oceandegrace@gmail.com';  
+                $mail->Password     = 'sfxpyywwniiqjvxh';
+                $mail->SMTPSecure   = 'tls';  
+                $mail->Port         = 587;  
+                $mail->Subject      = $subject;
+                $mail->Body         = $message;
+                $mail->setFrom('info.oceandegrace@gmail.com', 'itanoh');
+                $mail->addAddress($email);
+                $mail->SMTPOptions = array(
+                    'ssl' => array(
+
+                        'verify_peer' => false,
+
+                        'verify_peer_name' => false,
+
+                        'allow_self_signed' => true
+
+                    )
+
+                );  
+
+                $mail->isHTML(true);      
+
+                
+
+                if(!$mail->send()) {
+
+                   $error = $mail->printDebugger();
+
+                   session()->setFlashdata('error',$error);
+
+                   return redirect()->route('forget-password');
+
+                }
+
+                else {
+
+                    
+
+                    session()->setFlashdata('success','Veuillez consulter votre boîte de réception !');
+
+                    return redirect()->route('forget-password');
+
+                }
+
+                
+
+            } catch (phpmailerException $e) {
+
+               //Pretty error messages from PHPMailer
+
+              session()->setFlashdata('error',$e->errorMessage());
+
+              return redirect()->route('forget-password');
+
+            } catch (Exception $e) {
+
+                session()->setFlashdata('error',$e->getMessage());
+
+            }
+
+            return redirect()->route('forget-password');
+
+        }
+        else
+        {
+            session()->setFlashdata('error','Adresse électronique non enregistrée ou incorrecte');
+
+            return redirect()->route('forget-password');
+        }
+    }
+
+
+
+    public function reset_code()
+    {
+        return view('reset-code');
+    }
+
+
+
+    public function reset_password()
+    {
+        $session = session();
+        extract($_POST);
+        $db = db_connect();
+        $sql = "SELECT * FROM users Where pwd_code='".$check_code."'";
+        $query = $db->query($sql);
+        $count = $query->getNumRows();
+        if($count == 1)
+        {
+            $_SESSION['check_code'] = $check_code;
+            return redirect()->route('reset-password');
+        }
+        else
+        {
+            session()->setFlashdata('error','Incorrect code or code was expired.');
+            return redirect()->route('reset-code');
+        }
+    }
+
+
+
+    public function change_password()
+
+
+
+    {
+
+
+
+        return view('reset-password');
+
+
+
+    }
+
+
+
+    public function set_password()
+    {
+
+
+
+        $session = session();
+
+
+
+        extract($_POST);
+
+
+
+        $db = db_connect();
+
+
+
+        $pwd_code = $_SESSION['check_code'];
+
+
+
+       // print_r($code_session);
+
+        $pass1 = $this->createRandomPassword();
+        $sql = "SELECT * FROM users Where pwd_code='".$pwd_code."'";
+        $queryPost = $db->query($sql);
+        $count = $queryPost->getNumRows();
+        if($count == 1)
+        {
+            $result = $queryPost->getRow();
+            $uid = $result->user_id;
+            $sql = "UPDATE users SET password='".md5($password)."', pwd_code='".$pass1."' Where user_id='".$uid."'";
+            $query = $db->query($sql);
+            if(!empty($query))
+            {
+                session()->setFlashdata('success','Password successfully set.');
+                return redirect()->route('login');
+            }
+            else
+            {
+                echo "0"; die;
+            }
+        }
+        else
+        {
+            session()->setFlashdata('error','Link was expired please try again.');
+            return redirect()->route('login');
+        }
+    }
+
+
+
+    public function unfriend_request()
+
+
+
+    {
+
+
+
+        $session = session();
+
+
+
+        $SignupModel = model(SignupModel::class);
+
+
+
+        if(!$session->get('isLoggedIn'))
+
+
+
+        {
+
+
+
+           return redirect()->route('login');
+
+
+
+        }
+
+
+
+        $db = db_connect();
+        $user_id = $this->session->id;
+        extract($_POST);
+        $sql = "SELECT * FROM users Where user_id='".$unfriend_req."'";
+        $query = $db->query($sql);
+        if(!empty($query))
+        {
+            $sql = "DELETE FROM friend_request WHERE request_by='".$user_id."' AND request_to='".$unfriend_req."' OR request_by='".$unfriend_req."' AND request_to='".$user_id."' AND request_status='1'";
+            $query = $db->query($sql);
+            if($query == 1)
+            {
+                echo "1";
+            }
+            else
+            {
+                echo "2";
+            }
+        }
+        else
+        {
+            echo "0";
+        }
+    }
+    
+    public function get_verify_status()
+    {
+        $session = session();
+        $SignupModel = model(SignupModel::class);
+        if(!$session->get('isLoggedIn'))
+        {
+           return redirect()->route('login');
+        }
+        $db = db_connect();
+        $user_id = $this->session->id;
+        $detail = $SignupModel->where('user_id',$user_id)->first();
+        if(!empty($detail))
+        {
+            $verify_status = $detail['verify_status'];
+            if($verify_status==0)
+            {
+                echo "show";
+            }
+            else
+            {
+                echo "hide";
+            }
+        }
+        else
+        {
+            echo "show";
+        }
+    }
+    
+    function get_verify_mail()
+    {
+        $session = session();
+        $SignupModel = model(SignupModel::class);
+        if(!$session->get('isLoggedIn'))
+        {
+           return redirect()->route('login');
+        }
+        $db = db_connect();
+        $user_id = $this->session->id;
+        $detail = $SignupModel->where('user_id',$user_id)->first();
+        if(!empty($detail))
+        {
+            $verify_status = $detail['verify_status'];
+            if($verify_status==0)
+            {
+                $email = $detail['email'];
+                $user_id = $detail['user_id'];
+                $chars = "abcdefghijklmnopqrstuvwxyz0123456789"; 
+                $i = 0; 
+                $pass = '' ; 
+                while ($i <= 5) { 
+                    $num = rand() % 33; 
+                    $tmp = substr($chars, $num, 1); 
+                    $pass = $pass . $tmp; 
+                    $i++; 
+                } 
+                $pass1 = strtoupper($pass);
+                
+                $sql="UPDATE users set verification_code='".$pass1."' Where user_id='".$user_id."'";
+                $query = $db->query($sql);
+                $subject = "Lien d'activation de votre compte";
+               
+                $mail = new PHPMailer(true);
+
+                try {
+                    $code = base64_encode($pass1);
+                    $url = base_url().'/activate-account/'.$code;
+                    
+                   $message = '
+                        <!DOCTYPE html>
+                        <html>
+                        <head>
+                        <meta charset="UTF-8">
+                        </head>
+                        
+                        <body style="font-family: Arial, sans-serif; background-color:#f4f6f8; padding:20px;">
+                        
+                        <div style="max-width:600px; margin:auto; background:#ffffff; border-radius:8px; overflow:hidden;">
+                        
+                            <!-- Header -->
+                            <div style="background-color:#eeeeee; padding:15px;">
+                                <img src="'.base_url().'/assets/images/logo.png" style="height:50px;">
+                            </div>
+                        
+                            <!-- Content -->
+                            <div style="padding:25px; color:#333; line-height:1.6;">
+                                
+                                <h2 style="color:#2c3e50; text-align:center;">Bienvenue sur Itanoh </h2>
+                                
+                                <p>Cher utilisateur,</p>
+                                
+                                <p>Merci de vous être inscrit sur <strong>Itanoh</strong>. Pour finaliser votre inscription et activer votre compte, veuillez cliquer sur le bouton ci-dessous :</p>
+                                
+                                <p style="text-align:center; margin:30px 0;">
+                                    <a href="'.$url.'" 
+                                       style="background-color:#28a745; color:#ffffff; padding:12px 25px; text-decoration:none; border-radius:5px; font-size:16px;">
+                                       Activer votre compte
+                                    </a>
+                                </p>
+                                
+                                <p>Si le bouton ci-dessus ne fonctionne pas, vous pouvez copier et coller le lien suivant dans votre navigateur :</p>
+                                
+                                <p style="word-break:break-all; color:#3498db;">
+                                    '.$url.'
+                                </p>
+                                
+                                <p><strong>Remarque :</strong> Ce lien est valable pour une durée limitée. Si vous n\'êtes pas à l\'origine de cette inscription, veuillez ignorer cet e-mail.</p>
+                                
+                                <br>
+                                
+                                <p>Cordialement,<br>
+                                <strong>Équipe ITANOH</strong></p>
+                        
+                                <hr>
+                        
+                                <p style="font-size:12px; color:#777;">
+                                    Direction: +1 438-995-4109 (Canada)<br>
+                                    Assistance: +33 620-232 408 (France)
+                                </p>
+                        
+                            </div>
+                        
+                            <!-- Footer -->
+                            <div style="background-color:#eeeeee; padding:10px; font-size:12px; text-align:center; color:#666;">
+                                Recevez des prières audio via WhatsApp au +1 438-995-4109
+                            </div>
+                        
+                        </div>
+                        
+                        </body>
+                        </html>
+                        ';
+                
+                    $mail->isSMTP();
+                    $mail->Host       = 'smtp.gmail.com';
+                    $mail->SMTPAuth   = true;
+                    $mail->Username   = 'info.oceandegrace@gmail.com';
+                    $mail->Password   = 'sfxpyywwniiqjvxh'; // App password
+                    $mail->SMTPSecure = 'tls';
+                    $mail->Port       = 587;
+                
+                    $mail->setFrom('info.oceandegrace@gmail.com', 'itanoh');
+                    $mail->addAddress($email);
+                    $mail->Subject = 'Lien dactivation de votre compte';
+                    $mail->Body    = $message;
+                    $mail->AltBody = 'Veuillez activer votre compte ici :'.$url;
+                
+                    $mail->SMTPOptions = [
+                        'ssl' => [
+                            'verify_peer'       => false,
+                            'verify_peer_name'  => false,
+                            'allow_self_signed' => true,
+                        ],
+                    ];
+                
+                    if (!$mail->send()) {
+                        session()->setFlashdata('error', $mail->ErrorInfo);
+                        echo $mail->ErrorInfo;
+                    } else {
+                        echo 'sent';
+                    }
+                
+                } catch (Exception $e) {
+                    echo $e->getMessage();
+                }
+
+                // echo $msg;
+            }
+            else
+            {
+                echo "verified";
+            }
+        }
+    }
+    
+    function activate_account($code=null)
+    {
+        if($code!="")
+        {
+            $db = db_connect();
+            $code = base64_decode($code);
+            $SignupModel = model(SignupModel::class);
+            $detail = $SignupModel->where('verification_code',$code)->first();
+            if(!empty($detail))
+            {
+                $verify_status = $detail['verify_status'];
+                $user_id = $detail['user_id'];
+                $sql="UPDATE users set verify_status='1' Where user_id='".$user_id."'";
+                $query = $db->query($sql);
+                return redirect()->route('home');
+            }
+            else
+            {
+                return redirect()->route('home');
+            }
+        }
+        else
+        {
+            return redirect()->route('home');
+        }
+    }
+    
+    function deleted_profile()
+    {
+        return view('deleted-profile');
+    }
+
+}
+?>

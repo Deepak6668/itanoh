@@ -1,0 +1,9 @@
+@media screen and (max-width: 991px) {
+    .content-wrapper {
+        padding: 30px 15px;
+    }
+    .grid-margin, .purchase-popup {
+        margin-bottom: 2rem;
+    }
+}
+

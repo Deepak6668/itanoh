@@ -1,0 +1,249 @@
+
+@media (min-width: 992px) {
+    .sidebar {
+        position: fixed;
+        top: 81px;
+        left: 0;
+        z-index: 99;
+    }
+    .content {
+        margin-left: 250px;
+    }
+    .main-div {
+        margin-left: 250px;
+    }
+    .content.live-section {
+        width: 100% !important;
+    }
+    .chat-lists {
+        position: fixed;
+        top: 81px;
+        left: 0;
+        transition: all .3s ease;
+        z-index: 99;
+    }
+    .chat-content {
+        margin-left: 350px;
+    }
+    
+}
+
+@media (min-width: 1200px) {
+    .message-box {
+        position: fixed;
+        top: 81px;
+        right: 0;
+        transition: all .3s ease;
+        z-index: 99;
+    }
+    .content.marketplace-section {
+        width: calc(100% - 250px) !important;
+    }
+    .chat-profile {
+        position: fixed;
+        top: 81px;
+        right: 0;
+        transition: all .3s ease;
+        z-index: 99;
+    }
+}
+
+@media (min-width: 1600px) {
+    .friend-list .img1 img {
+        height: 320px;
+    }
+    .marketplace-box .img1 img {
+        height: 280px;
+    }
+    .posts-box .post-iframe {
+        height: 400px;
+    }
+}
+
+@media (max-width: 1399px) {
+    .posts-box .post-iframe {
+        height: 300px;
+    }
+}
+
+@media (max-width: 1199px) {
+    .content {
+        width: calc(100% - 250px) !important;
+    }
+    .main-div {
+        width: calc(100% - 250px) !important;
+    }
+    .message-box {
+        position: fixed;
+        top: 81px;
+        right: -100%;
+        transition: all .3s ease;
+        z-index: 99;
+    }
+    
+    .message-box.show {
+        right: 0;
+    }
+    .chat-content {
+        width: calc(100% - 350px) !important;
+    }
+    .video-page .img {
+        height: 500px;
+    }
+}
+
+@media (max-width: 991px) {
+    .header-section{
+        padding: 15px 3px;
+    }
+    .search-box{
+        max-width: 100%;
+    }
+
+    .search-box .bar-toggle {
+        position: absolute;
+        top: 13px;
+        left: 15px;
+        color: #92929D;
+        font-size: 1em;
+    }
+    .search-box .user {
+        position: absolute;
+        top: 10px;
+        right: 12px;
+        color: #92929D;
+        font-size: 1em;
+        width: 30px;
+        min-width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        object-fit: cover;
+    }
+    .search-box .form-control {
+        padding-left: 42px;
+    }
+
+    .sidebar {
+        position: fixed;
+        top: 81px;
+        left: -100%;
+        transition: all .3s ease;
+        z-index: 99;
+    }
+    
+    .sidebar.show {
+        left: 0;
+    }
+
+    
+    .main-div {
+        padding: 0;
+        width: calc(100%) !important;
+    }
+    .content{
+        padding: 24px 15px;
+        width: calc(100%) !important;
+    }
+    .card.card1 {
+        border-radius: 0;
+        margin-bottom: 10px;
+    }
+    
+    .card.card1 .card-body {
+        padding: 15px 15px;
+    }
+    
+    .card.card1 .card-header {
+        padding: 15px 15px;
+    }
+    
+    .card.card1 .card-footer {
+        padding: 15px 15px;
+    }
+    .community-box {
+        margin-top: -10px;
+    }
+    .content .profile-section .cover-image {
+        border-top-left-radius: 15px;
+        border-top-right-radius: 15px;
+    }
+    
+    .content .profile-box {
+        border-bottom-left-radius: 15px;
+        border-bottom-right-radius: 15px;
+    }
+    .chat-content {
+        width: calc(100%) !important;
+    }
+    .chat-lists {
+        width: 320px;
+        position: fixed;
+        top: 81px;
+        left: -100%;
+        transition: all .3s ease;
+        z-index: 99;
+    }
+    .chat-lists.show {
+        left: 0;
+    }
+
+    .chat-content .sendMsg img,
+    .chat-content .receMsg img {
+        max-height: 200px;
+    }
+
+    .video-page .img {
+        height: 450px;
+    }
+}
+
+@media (max-width: 767px) {
+
+    .video-page .img {
+        height: 400px;
+    }
+    
+}
+
+@media (max-width: 575px) {
+    .post-box .img1 {
+        width: 80px;
+        min-width: 80px;
+        border-radius: 15px;
+    }
+    .posts-box .post-img img {
+        height: 300px;
+    }
+    .product-slider .swiper-slide img {
+        height: 280px;
+    }
+    .product-slider .mySwiper .swiper-slide img {
+        height: 40px;
+    }
+
+    .video-page .img {
+        height: 230px;
+    }
+    
+    .story-box {
+        height: 220px;
+    }
+    .swiper-div .swiper-button-prev, .swiper-div .swiper-button-next {
+        display: none;
+    }
+    .comment-txt {
+        font-size: 0.75rem;
+    }
+}
+
+@media (max-width: 480px) {
+    .posts-box .post-img img {
+        height: 250px;
+    }
+    .create-story .st-box {
+        height: 220px;
+    }
+    .posts-box .post-iframe {
+        height: 240px;
+    }
+}

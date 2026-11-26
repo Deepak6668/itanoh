@@ -1,0 +1,32 @@
+
+# Sensitive configuration
+.env
+
+# Hosting temporary file
+.ftpquota
+
+# PHP dependencies
+/vendor/
+
+# Writable runtime files
+/writable/cache/*
+/writable/logs/*
+/writable/session/*
+/writable/debugbar/*
+/writable/uploads/*
+
+# Database backup
+tanoe_itanohdb.sql
+
+# Large user uploads (keep local; too big for GitHub)
+/imgs/**
+/post_pic/**
+/video_file/**
+/stream_video/**
+/audio_file/**
+/audio_image/**
+/chat_pic/**
+/cover_pic/**
+/product_pic/**
+/profile_pic/**
+!/**/.gitkeep
