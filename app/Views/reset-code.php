@@ -30,7 +30,7 @@
                 <a href="<?php echo base_url(); ?>"><img src="<?php echo base_url(); ?>/assets/images/logo.png" alt="" class="img-fluid logo d-block mx-auto mb-4"></a>
                 <div class="card card1">
                     <div class="card-body text-center p-4 p-sm-5">
-                        <h4 class="mb-4">Enter 6 Digit Code</h4>
+                        <h4 class="mb-4">Entrez le code à 6 chiffres</h4>
                         <?php
 
                         if($error = session()->getFlashdata('error'))

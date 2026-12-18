@@ -181,7 +181,6 @@ error_reporting(0);?>
                                                 <button type="button" class="itanoh-compose-act itanoh-act-product"><i class="bi bi-bag"></i> Product</button>
                                                 <button type="button" class="itanoh-compose-act itanoh-act-poll"><i class="bi bi-bar-chart"></i> Poll</button>
                                                 <input class="btn btn1 itanoh-compose-send" type="submit" name="submit_post" id="submit_post" value="Poste" disabled>
-                                                <span class="itanoh-compose-progress" style="display: none;" id="progress_div"><img height="10px" src="<?php echo base_url();?>/assets/images/dots.gif" alt=""></span>
                                             </div>
                                         </form>
                                     </div>
@@ -216,37 +215,135 @@ error_reporting(0);?>
                             <a class="itanoh-trend" href="<?php echo base_url();?>/home"><span>#Health</span><span>5.8K posts</span></a>
                             <a class="itanoh-trend" href="<?php echo base_url();?>/home"><span>#Prayer</span><span>4.9K posts</span></a>
                         </section>
+                        
                         <section class="itanoh-side-card">
                             <div class="itanoh-side-head">
                                 <i class="bi bi-shop"></i>
                                 <span>Marketplace Picks</span>
-                                <a href="<?php echo base_url();?>/marketplace">View All</a>
+                                <a href="<?php echo base_url(); ?>/marketplace">View All</a>
                             </div>
+
                             <div class="itanoh-picks">
-                                <a class="itanoh-pick" href="<?php echo base_url();?>/marketplace">
-                                    <span class="itanoh-pick-photo">
-                                        <img src="<?php echo base_url();?>/assets/images/itanoh-headphones.png" alt="Wireless Headphones">
-                                    </span>
-                                    <strong>Wireless Headphones</strong>
-                                    <b>$49.99</b>
-                                    <span class="itanoh-pick-meta">
-                                        <em><i class="bi bi-star-fill"></i> 4.8 (245)</em>
-                                        <span class="itanoh-pick-cart"><i class="bi bi-cart"></i></span>
-                                    </span>
-                                </a>
-                                <a class="itanoh-pick" href="<?php echo base_url();?>/marketplace">
-                                    <span class="itanoh-pick-photo">
-                                        <img src="<?php echo base_url();?>/assets/images/itanoh-shoes.png" alt="Running Shoes">
-                                    </span>
-                                    <strong>Running Shoes</strong>
-                                    <b>$69.99</b>
-                                    <span class="itanoh-pick-meta">
-                                        <em><i class="bi bi-star-fill"></i> 4.7 (189)</em>
-                                        <span class="itanoh-pick-cart"><i class="bi bi-cart"></i></span>
-                                    </span>
-                                </a>
+
+                                <?php
+                                if (!empty($product_list))
+                                {
+                                    foreach ($product_list as $val)
+                                    {
+                                        $ex = explode(',', $val->pro_img);
+
+                                        // Product Image
+                                        $productImage = !empty($val->pro_img)
+                                            ? base_url() . '/' . $ex[0]
+                                            : base_url() . '/assets/images/img1.jpg';
+
+                                        // Discount Price
+                                        if ($val->discounted_price != '' && $val->discounted_price > 0)
+                                        {
+                                            $finalPrice = $val->discounted_price;
+                                            $hasDiscount = true;
+                                        }
+                                        else
+                                        {
+                                            $finalPrice = $val->price;
+                                            $hasDiscount = false;
+                                        }
+                                ?>
+
+                                    <div class="itanoh-pick">
+
+                                        <input type="hidden"
+                                               class="txt_csrfname"
+                                               name="<?= csrf_token() ?>"
+                                               value="<?= csrf_hash() ?>">
+
+                                        <a href="<?php echo base_url() . '/product/' . $val->id; ?>"
+                                           class="itanoh-pick-link">
+
+                                            <span class="itanoh-pick-photo">
+                                                <img src="<?php echo $productImage; ?>"
+                                                     alt="<?php echo esc($val->title); ?>">
+                                            </span>
+
+                                            <strong>
+                                                <?php echo esc($val->title); ?>
+                                            </strong>
+
+                                        </a>
+
+                                        <div class="itanoh-pick-price">
+
+                                            <b>
+                                                $<?php echo number_format((float)$finalPrice, 2); ?>
+                                            </b>
+
+                                            <?php if ($hasDiscount) { ?>
+                                                <del>
+                                                    $<?php echo number_format((float)$val->price, 2); ?>
+                                                </del>
+                                            <?php } ?>
+
+                                        </div>
+
+                                        <input type="hidden"
+                                               class="quantity"
+                                               id="quantity<?php echo $val->id; ?>"
+                                               value="1">
+
+                                        <input type="hidden"
+                                               id="price<?php echo $val->id; ?>"
+                                               value="<?php echo esc($finalPrice); ?>">
+
+                                        <span class="itanoh-pick-meta">
+
+                                            <em>
+                                                <i class="bi bi-star-fill"></i> 4.8 (245)
+                                            </em>
+
+                                            <button type="button"
+                                                    class="itanoh-pick-cart addtocart"
+                                                    id="addtocart<?php echo $val->id; ?>"
+                                                    value="<?php echo $val->id; ?>"
+                                                    title="Add to Cart">
+
+                                                <i class="bi bi-cart"></i>
+
+                                            </button>
+
+                                            <a href="<?php echo base_url(); ?>/cart"
+                                               class="itanoh-pick-cart view_cart"
+                                               id="view_cart<?php echo $val->id; ?>"
+                                               style="display:none;"
+                                               title="View Cart">
+
+                                                <i class="bi bi-check-circle"></i>
+
+                                            </a>
+
+                                        </span>
+
+                                    </div>
+
+                                <?php
+                                    }
+                                }
+                                else
+                                {
+                                ?>
+                                    <h6>No records!</h6>
+                                <?php
+                                }
+                                ?>
+
                             </div>
                         </section>
+
+                       <div id="pageMessages">
+                        </div>
+                        <div id="pageMessages1" style="display:none;">
+                            <div class="alert animated flipInX alert-danger alert-dismissible"><h4><i class="fa ffa fa-exclamation-circle"></i>Oups !</h4><strong>Quelque chose s'est mal passé</strong><p>Veuillez ajouter à nouveau !</p><span class="close" data-dismiss="alert"><i class="fa fa-times-circle"></i></span></div>
+                        </div>
+
                         <section class="itanoh-side-card">
                             <div class="itanoh-side-head">
                                 <i class="bi bi-people"></i>
@@ -301,11 +398,7 @@ error_reporting(0);?>
                 </div>
             </div>
         </div>
-        
-        <?php
-            include('friend-list.php');
-        ?> 
-                    
+
     </div>
 
 <div id="pageMessages" style="display: none;">
@@ -323,6 +416,18 @@ error_reporting(0);?>
     <div class="alert animated flipInX alert-danger alert-dismissible"><h4><i class="fa ffa fa-exclamation-circle"></i>Oups !</h4><strong id="show_txt">Quelque chose s'est mal passé</strong><p>Please try again!</p><span class="close" data-dismiss="alert"><i class="fa fa-times-circle"></i></span></div>
 
 </div>
+
+<!-- Instagram-style bottom upload progress + toast -->
+<div id="itanohUploadBar" class="itanoh-upload-bar" aria-live="polite" hidden>
+    <div class="itanoh-upload-bar-inner">
+        <div class="itanoh-upload-bar-copy">
+            <strong id="itanohUploadTitle">Uploading...</strong>
+            <span id="itanohUploadPct">0%</span>
+        </div>
+        <div class="itanoh-upload-track"><i id="itanohUploadFill"></i></div>
+    </div>
+</div>
+<div id="itanohPostToast" class="itanoh-post-toast" aria-live="polite" hidden></div>
 
 <div id="pageMessages3" style="display: none;">
     <div class="alert animated flipInX alert-success alert-dismissible">
@@ -746,143 +851,172 @@ $(document).ready(function(){
             }
         } 
     });
+    function itanohShowUploadBar(title) {
+        var $bar = $('#itanohUploadBar');
+        $bar.removeAttr('hidden').addClass('is-on');
+        $('#itanohUploadTitle').text(title || 'Uploading...');
+        $('#itanohUploadPct').text('0%');
+        $('#itanohUploadFill').css('width', '0%');
+    }
+    function itanohSetUploadPct(pct, title) {
+        pct = Math.max(0, Math.min(100, Math.round(pct)));
+        if (title) { $('#itanohUploadTitle').text(title); }
+        $('#itanohUploadPct').text(pct + '%');
+        $('#itanohUploadFill').css('width', pct + '%');
+        if (pct >= 100) {
+            $('#itanohUploadBar').addClass('is-processing');
+            $('#itanohUploadTitle').text(title || 'Processing...');
+        }
+    }
+    function itanohHideUploadBar() {
+        $('#itanohUploadBar').removeClass('is-on is-processing is-done').attr('hidden', true);
+        $('#itanohUploadFill').css('width', '0%');
+    }
+    function itanohPostToast(msg, ok) {
+        var $t = $('#itanohPostToast');
+        $t.removeClass('is-ok is-err').addClass(ok ? 'is-ok' : 'is-err')
+            .text(msg || (ok ? 'Post shared' : 'Upload failed'))
+            .removeAttr('hidden').addClass('is-on');
+        setTimeout(function () {
+            $t.removeClass('is-on');
+            setTimeout(function () { $t.attr('hidden', true); }, 280);
+        }, 2600);
+    }
+    function itanohResetComposer() {
+        $('#post_content').val('');
+        $('#post_img').val('');
+        $('#type').val('');
+        $('.filearray').empty();
+        $('.filearray_video').hide().removeClass('d-inline-block');
+        selectedFiles = [];
+        $('.itanoh-compose-field').removeClass('is-active');
+        $('#videoContainer').hide();
+        $('#submit_post').prop('disabled', true);
+    }
+    function itanohInsertNewPost(html) {
+        if (!html || !$.trim(html)) { return; }
+        var $anchor = $('#show_post');
+        if (!$anchor.length) {
+            $('#postDiv').prepend(html);
+        } else {
+            $anchor.after(html);
+        }
+        $('.text-muted p:empty').remove();
+        var $new = $('#postDiv .posts-box').first();
+        if ($new.length) {
+            $new.addClass('itanoh-post-just-added');
+            try {
+                $('html, body').animate({ scrollTop: Math.max(0, $new.offset().top - 80) }, 320);
+            } catch (e) {}
+            setTimeout(function () { $new.removeClass('itanoh-post-just-added'); }, 1800);
+        }
+        try {
+            new Swiper('.worksSlider', {
+                loop: true,
+                pagination: { el: '.swiper-pagination', clickable: true }
+            });
+        } catch (err) {}
+    }
+    function itanohSubmitPostAjax(opts) {
+        var hasMedia = !!opts.hasMedia;
+        itanohShowUploadBar(hasMedia ? 'Uploading...' : 'Posting...');
+        if (!hasMedia) { itanohSetUploadPct(35, 'Posting...'); }
+        $('#submit_post').prop('disabled', true);
+        $.ajax({
+            url: opts.url,
+            type: 'post',
+            data: opts.data,
+            contentType: opts.contentType,
+            processData: opts.processData,
+            cache: false,
+            xhr: function () {
+                var xhr = $.ajaxSettings.xhr();
+                if (xhr && xhr.upload) {
+                    xhr.upload.addEventListener('progress', function (e) {
+                        if (!e.lengthComputable) { return; }
+                        var pct = (e.loaded / e.total) * 100;
+                        // Cap at 92 until server finishes
+                        itanohSetUploadPct(Math.min(92, pct), hasMedia ? 'Uploading...' : 'Posting...');
+                    }, false);
+                }
+                return xhr;
+            },
+            success: function (response) {
+                itanohSetUploadPct(100, 'Finishing...');
+                setTimeout(function () {
+                    itanohHideUploadBar();
+                    itanohResetComposer();
+                    itanohInsertNewPost(response);
+                    itanohPostToast('Your post is live', true);
+                    $('#pageMessages').hide();
+                }, 280);
+            },
+            error: function () {
+                itanohHideUploadBar();
+                $('#submit_post').prop('disabled', false);
+                itanohPostToast('Upload failed — try again', false);
+                $('#pageMessages1').show();
+                setTimeout(function () { $('#pageMessages1').fadeOut('fast'); }, 1500);
+            }
+        });
+    }
+
     $("#form11").on('submit',function(e) 
     {
-        var verify_status = $('#verify_status').val()
         e.preventDefault();
-        /*if(verify_status==1)
-        {*/
-            // $('#submit_post').hide();
-            $('#submit_post').prop('disabled', true);
-            $('#progress_div').show();
-            var file_size = 0;
-            // var fd = new FormData(this);
-            var formData = new FormData(this);
-            var files = $('#post_img')[0].files;
-            var csrfName = $('.txt_csrfname').attr('name'); // CSRF Token name
-            var csrfHash = $('.txt_csrfname').val(); // CSRF hash
-            var user_id = $('#user_id').val();
-            var post_content = $('#post_content').val();
-            var url = $('#form11').attr('action');
-            var post_img1 =  $('#post_img').val();
-            var type = $('#type').val();
-            
-           
-            if(post_img1 == '')
+        var formData = new FormData(this);
+        var files = $('#post_img')[0].files;
+        var csrfName = $('.txt_csrfname').attr('name');
+        var csrfHash = $('.txt_csrfname').val();
+        var user_id = $('#user_id').val();
+        var post_content = $('#post_content').val();
+        var url = $('#form11').attr('action');
+        var post_img1 =  $('#post_img').val();
+        var type = $('#type').val();
+
+        if(post_img1 == '')
+        {
+            if(post_content!="")
             {
-                if(post_content!="")
-                {
-                    var post_img1 = 'image_not_selected';
-                    $.ajax({
-                      url: url,
-                      type: 'post',
-                      data: {post_content:post_content,post_img1:post_img1,user_id:user_id,[csrfName]:csrfHash,type:type},
-                      cache: false,
-                      success: function(response){
-                        //alert('aa '+response);
-                        $('#videoContainer').hide();
-                        $('#post_content').val('');
-                        $("#show_post").show();
-                        $("#show_post").after(response);
-                        $('.text-muted p:empty').hide();
-                        // $('#submit_post').show();
-                        $('#submit_post').prop('disabled', true);
-                        $('#progress_div').hide();
-                        $(".filearray_video").removeClass('d-inline-block');
-                        $('.filearray_video').hide();
-                        $('#pageMessages').show();
-                        setTimeout(function() {
-                            $('#pageMessages').fadeOut('fast');
-                        }, 1000);
-                      },
-                   });
-                    // $('#submit_post').prop('disabled', true);
-                }
-                else
-                {
-                    return false;   
-                }
+                itanohSubmitPostAjax({
+                    url: url,
+                    data: {post_content:post_content,post_img1:'image_not_selected',user_id:user_id,[csrfName]:csrfHash,type:type},
+                    contentType: 'application/x-www-form-urlencoded; charset=UTF-8',
+                    processData: true,
+                    hasMedia: false
+                });
             }
-            else
-            {     
-                var file_type = files[0].type || '';
-                var file_name = files[0].name || '';
-                var isVideoFile = file_type.indexOf('video/') === 0 || /\.(mp4|mov|webm|ogg|m4v)$/i.test(file_name);
-                var validImageTypes = ["image/gif","image/jpeg","image/png","image/jpg"];
-                if(!isVideoFile && !validImageTypes.includes(file_type))
-                {
-                    $('#submit_post').prop('disabled', false);
-                    $('#progress_div').hide();
-                }
-                else
-                {
-                    var file_size = files[0].size;
-                    if(file_size <= 2147483648)
-                    {
-                        $.ajax({
-                          url: url,
-                          type: 'post',
-                          data: formData,
-                          contentType: false,
-                          processData: false,
-                          cache: false,
-                          success: function(response){
-                            $('#post_content').val('');
-                            $('#post_img').val('');
-                            $('#type').val('');
-                            $('.filearray').empty();
-                            $('.filearray_video').hide().removeClass('d-inline-block');
-                            selectedFiles = [];
-                            $('.itanoh-compose-field').removeClass('is-active');
-                            $('#videoContainer').hide();
-                            $('#progress_div').hide();
-                            $('#submit_post').prop('disabled', true);
-                            $('#pageMessages').show();
-                            setTimeout(function() {
-                                $('#pageMessages').fadeOut('fast');
-                            }, 1000);
-                            $("#show_post").show();
-                            $("#show_post").after(response);
-                            $('.text-muted p:empty').remove();
-                            try {
-                                new Swiper('.worksSlider', {
-                                    loop: true,
-                                    pagination: {
-                                        el: ".swiper-pagination",
-                                        clickable: true,
-                                    },
-                                });
-                            } catch (err) {}
-                          },
-                          error: function(){
-                            $('#progress_div').hide();
-                            $('#submit_post').prop('disabled', false);
-                            $('#pageMessages1').show();
-                            setTimeout(function() {
-                                $('#pageMessages1').fadeOut('fast');
-                            }, 1500);
-                          }
-                       });
-                       return false;
-                    }
-                    else
-                    {
-                        toastr.options.positionClass='toast-bottom-right';
-                        toastr.error("", "La taille des fichiers doit être inférieure à 2 Go !",{iconClass:"toast-custom"});
-                        $('#show_txt').text('La taille des fichiers doit être inférieure à 2 Go !');
-                        $('#post_img').val('');
-                        $('.preview_imgs').hide();
-                        $(".filearray").empty();
-                         $('#submit_post').prop('disabled', true);
-                    }
-                }
-            }
-        // }
-        /*else
+            return false;
+        }
+
+        var file_type = files[0].type || '';
+        var file_name = files[0].name || '';
+        var isVideoFile = file_type.indexOf('video/') === 0 || /\.(mp4|mov|webm|ogg|m4v)$/i.test(file_name);
+        var validImageTypes = ["image/gif","image/jpeg","image/png","image/jpg"];
+        if(!isVideoFile && !validImageTypes.includes(file_type))
+        {
+            itanohPostToast('Unsupported file type', false);
+            return false;
+        }
+        if(files[0].size > 2147483648)
         {
             toastr.options.positionClass='toast-bottom-right';
-            toastr.error("", "Veuillez vérifier votre compte.");  
-        }*/
+            toastr.error("", "La taille des fichiers doit être inférieure à 2 Go !",{iconClass:"toast-custom"});
+            $('#show_txt').text('La taille des fichiers doit être inférieure à 2 Go !');
+            $('#post_img').val('');
+            $('.preview_imgs').hide();
+            $(".filearray").empty();
+            $('#submit_post').prop('disabled', true);
+            return false;
+        }
+        itanohSubmitPostAjax({
+            url: url,
+            data: formData,
+            contentType: false,
+            processData: false,
+            hasMedia: true
+        });
+        return false;
     });
 });
 
@@ -1210,6 +1344,30 @@ function like_from_ajax(id)
 }
 var itanohMeName = <?php echo json_encode(ucwords(strtolower($detail['name']))); ?>;
 var itanohMePic = <?php echo json_encode($composePic); ?>;
+function itanohClearReply(id) {
+    var $form = $('#commentModal' + id + ' .itanoh-cmt-form');
+    $form.removeAttr('data-reply-to').removeAttr('data-reply-name').removeAttr('data-reply-username');
+    $form.find('.itanoh-cmt-reply-hint').remove();
+    $('#post_commen' + id).attr('placeholder', 'Write a comment...');
+}
+function itanohCmtEscape(str) {
+    return $('<div>').text(str == null ? '' : String(str)).html();
+}
+function itanohOptimisticCommentHtml(text, parentId) {
+    var name = itanohCmtEscape(itanohMeName || 'You');
+    var body = String(text || '').replace(/(@[A-Za-z0-9._-]+)/g, '<span class="itanoh-cmt-reply-ref">$1</span>');
+    var replyBtn = '<button type="button" class="itanoh-cmt-reply-btn" data-comment-id="'+(parentId || 0)+'" data-name="'+name+'">Reply</button>';
+    return '<div class="d-flex post-comment_bx is-optimistic'+(parentId > 0 ? ' is-reply' : '')+'" data-id="0" data-parent="'+parentId+'" data-temp="1">' +
+        '<div class="img1"><img src="'+itanohCmtEscape(itanohMePic)+'" alt=""></div>' +
+        '<div class="itanoh-cmt-body"><div class="comment-text">' +
+        '<p class="itanoh-cmt-text mb-0"><span class="itanoh-cmt-name">'+name+'</span> '+body+'</p></div>' +
+        '<div class="itanoh-cmt-reacts" data-comment-id="0" data-mine="">' +
+        '<div class="itanoh-cmt-actions">'+replyBtn+'<div class="itanoh-cmt-react-summary"></div>' +
+        '<div class="itanoh-cmt-actions-end">' +
+        '<button type="button" class="itanoh-cmt-delete" data-comment-id="0" title="Delete" aria-label="Delete"><i class="bi bi-trash"></i></button>' +
+        '<button type="button" class="itanoh-cmt-heart-btn" data-emoji="❤️" title="Like" aria-label="Like"><i class="bi bi-heart"></i></button>' +
+        '</div></div></div></div></div>';
+}
 function post_comment_aj(id)
 {
     var post_commentid = id;
@@ -1219,30 +1377,102 @@ function post_comment_aj(id)
     {
         return;
     }
-    var safe = $('<div>').text(post_comment).html();
-    var row = '<div class="d-flex mb-2 post-comment_bx itanoh-cmt-new">' +
-        '<div class="img1 me-2"><img src="' + itanohMePic + '" alt="" class="img-fluid"></div>' +
-        '<div class="w-100"><div class="comment-text"><h5 class="mb-1 fs-6 fw-500">' + $('<div>').text(itanohMeName).html() + '</h5>' +
-        '<p class="mb-0">' + safe + '</p></div></div></div>';
-    var $list = $('#cmt-scroll' + id);
-    $list.prepend(row);
-    $list.scrollTop(0);
+    var $form = $('#commentModal' + id + ' .itanoh-cmt-form');
+    if ($form.data('busy')) { return; }
+    var parentId = parseInt($form.attr('data-reply-to'), 10) || 0;
+    var replyName = String($form.attr('data-reply-name') || '');
+    var replyUsername = String($form.attr('data-reply-username') || '');
+    var $list = $('#show_comm1' + id);
     var count_comm = parseInt($('#text_commen' + post_commentid).text(), 10) || 0;
     $('#text_commen' + post_commentid).text(count_comm + 1);
     $('#text_comment' + post_commentid).text(count_comm + 1);
+    var postBody = post_comment;
+    // Tag the person being replied to (the Reply target), not the first commenter
+    if (parentId > 0 && replyName) {
+        var replyToken = itanohMentionToken(replyName);
+        var already = new RegExp('^@' + replyToken.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'i');
+        if (replyToken && !already.test(postBody)) {
+            postBody = '@' + replyToken + ' ' + postBody;
+        }
+    }
     $input.val('');
+    itanohHideMention($form);
+    itanohClearReply(id);
+    $form.data('busy', 1);
+
+    var $optimistic = $(itanohOptimisticCommentHtml(itanohCmtEscape(postBody), parentId));
+    var $tempReplies = null;
+    if (parentId > 0) {
+        var $box = $('#show_comm1' + id + ' .itanoh-cmt-replies[data-parent="' + parentId + '"]');
+        var $parentRow = $('#show_comm1' + id + ' .post-comment_bx[data-id="' + parentId + '"]');
+        if (!$box.length) {
+            $box = $('<div class="itanoh-cmt-replies" data-parent="' + parentId + '" data-total="0" data-loaded="0"></div>');
+            $parentRow.after($box);
+        }
+        $box.append($optimistic);
+        var $moreReplies = $('#show_comm1' + id + ' .itanoh-cmt-more-replies[data-parent="' + parentId + '"]');
+        if ($moreReplies.length) {
+            // New reply is already visible — keep remaining count for hidden ones only
+            var rem = parseInt($moreReplies.attr('data-remaining'), 10) || 0;
+            var after = parseInt($moreReplies.attr('data-after'), 10) || 0;
+            $moreReplies.text(itanohRepliesLabel(rem, after > 0));
+        }
+        if ($optimistic[0] && $optimistic[0].scrollIntoView) {
+            $optimistic[0].scrollIntoView({ block: 'nearest' });
+        }
+    } else {
+        $list.prepend($optimistic);
+        $tempReplies = $('<div class="itanoh-cmt-replies" data-parent="0" data-temp="1"></div>');
+        $optimistic.after($tempReplies);
+        var sc = document.getElementById('cmt-scroll' + id);
+        if (sc) { sc.scrollTop = 0; }
+    }
+
     var csrfName = $('.txt_csrfname').attr('name');
     var csrfHash = $('.txt_csrfname').val();
     $.ajax({
         url: "<?php echo base_url(); ?>/add-comment",
         type: 'post',
-        data: {post_commentid:post_commentid,post_comment:post_comment,[csrfName]:csrfHash},
+        data: {post_commentid:post_commentid,post_comment:postBody,parent_id:parentId,[csrfName]:csrfHash},
         cache: false,
+        success: function(response){
+            var $wrap = $('<div>').html(response);
+            var $server = $wrap.children('.post-comment_bx').first();
+            var $repliesBox = $wrap.children('.itanoh-cmt-replies').first();
+            if (!$server.length) {
+                $optimistic.remove();
+                if ($tempReplies) { $tempReplies.remove(); }
+                return;
+            }
+            $optimistic.replaceWith($server);
+            if (!parentId) {
+                if ($tempReplies && $tempReplies.length) {
+                    if ($repliesBox.length) {
+                        $tempReplies.replaceWith($repliesBox);
+                    } else {
+                        $tempReplies.attr('data-parent', $server.attr('data-id')).removeAttr('data-temp');
+                    }
+                } else if ($repliesBox.length) {
+                    $server.after($repliesBox);
+                } else {
+                    $server.after('<div class="itanoh-cmt-replies" data-parent="' + $server.attr('data-id') + '"></div>');
+                }
+            }
+        },
         error: function(){
-            $list.find('.itanoh-cmt-new').first().remove();
+            $optimistic.remove();
+            if ($tempReplies) { $tempReplies.remove(); }
             $('#text_commen' + post_commentid).text(count_comm);
             $('#text_comment' + post_commentid).text(count_comm);
-            $input.val(post_comment);
+            $input.val(postBody);
+            if (parentId > 0) {
+                $form.attr('data-reply-to', parentId)
+                    .attr('data-reply-name', replyName)
+                    .attr('data-reply-username', replyUsername);
+            }
+        },
+        complete: function () {
+            $form.data('busy', 0);
         }
     });
 }
@@ -1362,6 +1592,39 @@ $(document).on('click', '.itanoh-cmt-emoji', function (e) {
 });
 
 $("body").on("keydown", ".post_commen", function(e){
+    var $input = $(this);
+    var $form = $input.closest('.itanoh-cmt-form');
+    var $box = $form.find('.itanoh-cmt-mention');
+    var open = $box.hasClass('is-open');
+    var $items = $box.find('.itanoh-cmt-mention-item');
+    if (open && $items.length) {
+        var active = parseInt($box.data('active'), 10);
+        if (isNaN(active)) { active = 0; }
+        if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            active = (active + 1) % $items.length;
+            $items.removeClass('is-active').eq(active).addClass('is-active');
+            $box.data('active', active);
+            return;
+        }
+        if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            active = (active - 1 + $items.length) % $items.length;
+            $items.removeClass('is-active').eq(active).addClass('is-active');
+            $box.data('active', active);
+            return;
+        }
+        if (e.key === 'Escape') {
+            e.preventDefault();
+            itanohHideMention($form);
+            return;
+        }
+        if (e.key === 'Enter' || e.key === 'Tab') {
+            e.preventDefault();
+            $items.eq(active).trigger('click');
+            return;
+        }
+    }
     if(e.key === "Enter")
     {
         e.preventDefault();
@@ -1373,26 +1636,22 @@ var itanohCmtBusy = {};
 var itanohCmtDone = {};
 function itanohOldestComment(id) {
     var min = 0;
-    $('#show_comm1'+id+' .post-comment_bx').each(function() {
+    $('#show_comm1'+id+' > .post-comment_bx').each(function() {
         var n = parseInt(this.getAttribute('data-id'), 10);
         if (n && (!min || n < min)) { min = n; }
     });
     return min;
 }
 function itanohLoadComments(id, before) {
-    if (itanohCmtBusy[id] || itanohCmtDone[id]) { return; }
+    if (itanohCmtBusy[id] || (before && itanohCmtDone[id])) { return; }
     itanohCmtBusy[id] = true;
-    var started = Date.now();
     var $list = $('#show_comm1'+id);
-    $list.find('.itanoh-cmt-loading').remove();
+    $list.find('.itanoh-cmt-loading, .itanoh-cmt-more').remove();
     if (!before) {
+        itanohCmtDone[id] = false;
         $list.html('<div class="itanoh-cmt-loading"><span></span><p>Loading comments...</p></div>');
     } else {
         $list.append('<div class="itanoh-cmt-loading is-more"><span></span><p>Loading more...</p></div>');
-        var moreEl = $list.find('.itanoh-cmt-loading.is-more')[0];
-        if (moreEl && moreEl.scrollIntoView) {
-            moreEl.scrollIntoView({block: 'nearest'});
-        }
     }
     $.ajax({
         url: "<?php echo base_url(); ?>/comment_from_ajax",
@@ -1401,23 +1660,29 @@ function itanohLoadComments(id, before) {
         cache: false,
         dataType: 'html',
         success: function(result){
-            var wait = Math.max(0, (before ? 280 : 120) - (Date.now() - started));
-            setTimeout(function () {
-                var $rows = $('<div>').html(result).children('.post-comment_bx');
-                var sc = document.getElementById('cmt-scroll'+id);
-                var $list = $('#show_comm1'+id);
-                $list.find('.itanoh-cmt-loading').remove();
-                if (!$rows.length) {
-                    itanohCmtDone[id] = true;
-                } else if (!before) {
-                    $list.empty().append($rows);
-                    if (sc) { sc.scrollTop = 0; }
-                } else {
-                    $list.append($rows);
-                }
-                if ($rows.length < 8) { itanohCmtDone[id] = true; }
-                itanohCmtBusy[id] = false;
-            }, wait);
+            var $frag = $('<div>').html(result);
+            var $moreBtn = $frag.children('.itanoh-cmt-more').detach();
+            var $nodes = $frag.children();
+            var parentCount = $frag.children('.post-comment_bx').length;
+            var sc = document.getElementById('cmt-scroll'+id);
+            var $list = $('#show_comm1'+id);
+            $list.find('.itanoh-cmt-loading, .itanoh-cmt-more').remove();
+            if (!parentCount) {
+                itanohCmtDone[id] = true;
+                if (!before) { $list.empty(); }
+            } else if (!before) {
+                $list.empty().append($nodes);
+                if (sc) { sc.scrollTop = 0; }
+            } else {
+                $list.append($nodes);
+            }
+            if ($moreBtn.length) {
+                itanohCmtDone[id] = false;
+                $list.append($moreBtn);
+            } else {
+                itanohCmtDone[id] = true;
+            }
+            itanohCmtBusy[id] = false;
         },
         error: function(){
             $('#show_comm1'+id+' .itanoh-cmt-loading').remove();
@@ -1425,14 +1690,194 @@ function itanohLoadComments(id, before) {
         }
     });
 }
+$(document).on('click', '.itanoh-cmt-more', function (e) {
+    e.preventDefault();
+    var $btn = $(this);
+    var id = String($btn.attr('data-post-id') || '');
+    var before = parseInt($btn.attr('data-before'), 10) || itanohOldestComment(id);
+    if (!id || itanohCmtBusy[id]) { return; }
+    $btn.remove();
+    itanohLoadComments(id, before);
+});
+function itanohRepliesLabel(n, more) {
+    n = parseInt(n, 10) || 0;
+    if (n < 1) { return ''; }
+    if (more) {
+        return n === 1 ? 'View 1 more reply' : 'View ' + n + ' more replies';
+    }
+    return n === 1 ? 'View 1 reply' : 'View ' + n + ' replies';
+}
+function itanohLoadReplies(parentId, after, $btn) {
+    var key = 'r' + parentId;
+    if (itanohCmtBusy[key]) { return; }
+    itanohCmtBusy[key] = true;
+    var $box = $('.itanoh-cmt-replies[data-parent="' + parentId + '"]');
+    if (!$btn || !$btn.length) {
+        $btn = $('.itanoh-cmt-more-replies[data-parent="' + parentId + '"]');
+    }
+    if ($btn.length) {
+        $btn.prop('disabled', true).addClass('is-loading').html('<span class="itanoh-cmt-dot-load"></span> Loading...');
+    }
+    $.ajax({
+        url: "<?php echo base_url(); ?>/comment_from_ajax",
+        type: 'get',
+        data: { replies: '1', parent_id: parentId, after: after || 0 },
+        cache: false,
+        dataType: 'html',
+        success: function (result) {
+            var $frag = $('<div>').html(result);
+            var $meta = $frag.children('.itanoh-cmt-replies-meta').detach();
+            var remaining = parseInt($meta.attr('data-remaining'), 10) || 0;
+            var nextAfter = parseInt($meta.attr('data-after'), 10) || after || 0;
+            var loaded = parseInt($meta.attr('data-loaded'), 10) || 0;
+            var $nodes = $frag.children('.post-comment_bx');
+            $nodes.each(function () {
+                var rid = parseInt($(this).attr('data-id'), 10) || 0;
+                if (rid && $box.find('.post-comment_bx[data-id="' + rid + '"]').length) {
+                    return;
+                }
+                var $live = $box.children('.post-comment_bx').filter(function () {
+                    var idn = parseInt($(this).attr('data-id'), 10) || 0;
+                    return idn > nextAfter;
+                }).first();
+                if ($live.length) {
+                    $(this).insertBefore($live);
+                } else {
+                    $box.append(this);
+                }
+            });
+            var prevLoaded = parseInt($box.attr('data-loaded'), 10) || 0;
+            $box.attr('data-loaded', prevLoaded + loaded);
+            if ($btn.length) {
+                if (remaining > 0) {
+                    $btn.prop('disabled', false).removeClass('is-loading')
+                        .attr('data-after', nextAfter)
+                        .attr('data-remaining', remaining)
+                        .text(itanohRepliesLabel(remaining, true));
+                } else {
+                    $btn.remove();
+                }
+            }
+        },
+        error: function () {
+            if ($btn.length) {
+                var rem = parseInt($btn.attr('data-remaining'), 10) || 0;
+                var wasMore = parseInt($btn.attr('data-after'), 10) > 0;
+                $btn.prop('disabled', false).removeClass('is-loading').text(itanohRepliesLabel(rem, wasMore));
+            }
+        },
+        complete: function () {
+            itanohCmtBusy[key] = false;
+        }
+    });
+}
+$(document).on('click', '.itanoh-cmt-more-replies', function (e) {
+    e.preventDefault();
+    var $btn = $(this);
+    if ($btn.prop('disabled') || $btn.hasClass('is-loading')) { return; }
+    var parentId = parseInt($btn.attr('data-parent'), 10) || 0;
+    var after = parseInt($btn.attr('data-after'), 10) || 0;
+    if (!parentId) { return; }
+    itanohLoadReplies(parentId, after, $btn);
+});
 function itanohCommentMore(el) {
-    var id = String(el.id || '').replace('cmt-scroll', '');
-    if (!id || itanohCmtDone[id] || itanohCmtBusy[id]) { return; }
-    var canScroll = el.scrollHeight > el.clientHeight + 8;
-    var nearEnd = el.scrollHeight - el.scrollTop - el.clientHeight < 48;
-    if (canScroll && !nearEnd) { return; }
-    if (!canScroll && el.dataset.pull !== '1') { return; }
-    itanohLoadComments(id, itanohOldestComment(id));
+    // Pagination is via "View more comments" / "View replies" only
+    return;
+}
+function itanohFillCommentMeta(id, res) {
+    var $modal = $('#commentModal' + id);
+    if (!$modal.length || !res || !res.ok) { return; }
+    $modal.attr('data-can-moderate', res.can_moderate ? '1' : '0');
+    $modal.attr('data-viewer', res.viewer_id || '');
+    $modal.attr('data-owner', res.post_owner_id || '');
+    var pic = itanohCmtEscape(res.author_pic || itanohMePic);
+    var caption = itanohCmtEscape(res.caption || '');
+    var $post = $modal.find('.itanoh-cmt-post');
+    $modal.find('.itanoh-cmt-post-avatar').attr('src', pic);
+    $modal.find('.itanoh-cmt-post-name').text(res.author_name || '');
+    var $cap = $modal.find('.itanoh-cmt-caption');
+    if (caption) {
+        $cap.html(caption).removeClass('is-empty');
+    } else {
+        $cap.addClass('is-empty').empty();
+    }
+    if (res.author_name || caption) {
+        $post.removeClass('is-empty');
+    } else {
+        $post.addClass('is-empty');
+    }
+    if (typeof res.comment_count !== 'undefined') {
+        $('#text_commen' + id).text(res.comment_count);
+        $('#text_comment' + id).text(res.comment_count);
+    }
+}
+function itanohHideMention($scope) {
+    var $box = ($scope && $scope.length) ? $scope.find('.itanoh-cmt-mention') : $('.itanoh-cmt-mention');
+    $box.removeClass('is-open').empty().data('active', -1);
+}
+function itanohMentionToken(name) {
+    return String(name || '').replace(/\s+/g, '');
+}
+function itanohShowMentions($form, list) {
+    var $box = $form.find('.itanoh-cmt-mention');
+    if (!$box.length) { return; }
+    if (!list || !list.length) {
+        $box.html('<div class="itanoh-cmt-mention-empty">No friends found</div>').addClass('is-open').data('active', -1);
+        return;
+    }
+    var html = list.map(function (row, idx) {
+        var name = itanohCmtEscape(row.name || '');
+        var token = itanohCmtEscape(itanohMentionToken(row.name || row.username || ''));
+        return '<button type="button" class="itanoh-cmt-mention-item'+(idx === 0 ? ' is-active' : '')+'" data-name="'+name+'" data-token="'+token+'">' +
+            '<img src="'+itanohCmtEscape(row.pic || itanohMePic)+'" alt=""><span>'+name+'</span></button>';
+    }).join('');
+    $box.html(html).addClass('is-open').data('active', 0);
+}
+var itanohMentionTimer = null;
+var itanohMentionReq = 0;
+function itanohDetectMention(el) {
+    var val = String(el.value || '');
+    var pos = typeof el.selectionStart === 'number' ? el.selectionStart : val.length;
+    var left = val.slice(0, pos);
+    var match = left.match(/@([A-Za-z0-9._-]*)$/);
+    if (!match) { return null; }
+    return { start: pos - match[0].length, end: pos, query: match[1] || '' };
+}
+function itanohFetchMentions($form, query) {
+    var reqId = ++itanohMentionReq;
+    $.ajax({
+        url: "<?php echo base_url(); ?>/mention-friends",
+        type: 'get',
+        dataType: 'json',
+        data: { q: query || '' },
+        cache: false
+    }).done(function (res) {
+        if (reqId !== itanohMentionReq) { return; }
+        itanohShowMentions($form, (res && res.ok) ? (res.list || []) : []);
+    }).fail(function () {
+        if (reqId !== itanohMentionReq) { return; }
+        itanohHideMention($form);
+    });
+}
+function itanohApplyMention($input, start, end, token) {
+    var val = String($input.val() || '');
+    var insert = '@' + token + ' ';
+    var next = val.slice(0, start) + insert + val.slice(end);
+    $input.val(next);
+    var caret = start + insert.length;
+    try { $input[0].setSelectionRange(caret, caret); } catch (err) {}
+    $input.trigger('focus');
+}
+function itanohLoadCommentMeta(id) {
+    $.ajax({
+        url: "<?php echo base_url(); ?>/comment_from_ajax",
+        type: 'get',
+        data: {id: id, meta: '1'},
+        dataType: 'json',
+        cache: false
+    }).done(function (res) {
+        itanohFillCommentMeta(id, res);
+    });
 }
 function itanohCommentShell(id, title) {
     var safeTitle = $('<div>').text(title || 'Comments').html();
@@ -1440,37 +1885,258 @@ function itanohCommentShell(id, title) {
         '<div class="modal-dialog"><div class="modal-content">' +
         '<div class="modal-header"><h5 class="modal-title text-center w-100">'+safeTitle+'</h5>' +
         '<button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>' +
-        '<div class="modal-body"><div class="scrollbar cmt-scroll comment-scroll" id="cmt-scroll'+id+'"><div id="show_comm1'+id+'"><div class="itanoh-cmt-loading"><span></span><p>Loading comments...</p></div></div></div>' +
+        '<div class="modal-body">' +
+        '<div class="itanoh-cmt-post is-empty">' +
+        '<div class="itanoh-cmt-post-head"><img class="itanoh-cmt-post-avatar" src="'+itanohCmtEscape(itanohMePic)+'" alt="">' +
+        '<div class="itanoh-cmt-post-meta"><strong class="itanoh-cmt-post-name"></strong></div></div>' +
+        '<div class="itanoh-cmt-caption is-empty"></div></div>' +
+        '<div class="cmt-scroll comment-scroll" id="cmt-scroll'+id+'"><div id="show_comm1'+id+'"><div class="itanoh-cmt-loading"><span></span><p>Loading comments...</p></div></div></div>' +
         '<div class="post-body m-0 w-100 itanoh-cmt-form"><div class="d-flex">' +
-        '<div class="img1 me-2"><img src="'+itanohMePic+'" alt="" class="img-fluid"></div>' +
+        '<div class="img1"><img src="'+itanohMePic+'" alt=""></div>' +
         '<div class="w-100 form form1"><div class="position-relative">' +
-        '<input class="form-control post_commen" id="post_commen'+id+'" placeholder="Write a comment...">' +
+        '<div class="itanoh-cmt-mention" id="itanohCmtMention'+id+'"></div>' +
+        '<input class="form-control post_commen" id="post_commen'+id+'" placeholder="Write a comment..." autocomplete="off">' +
         '<button type="button" class="itanoh-cmt-emoji" aria-label="Emoji"><i class="bi bi-emoji-smile"></i></button>' +
         '<span class="send-icon" style="top: 10px;"><a onclick="post_comment_aj(\''+id+'\')"><i class="fa fa-paper-plane" aria-hidden="true"></i></a></span>' +
         '</div><p class="text-muted fs-12 mb-0 mt-1 ms-3">Press Enter to post.</p></div></div></div></div></div></div></div>';
 }
+function itanohReactSummaryHtml(counts, mine) {
+    var emoji = '❤️';
+    var cnt = parseInt((counts && counts[emoji]) || 0, 10) || 0;
+    if (cnt < 1) { return ''; }
+    return '<button type="button" class="itanoh-cmt-react-chip'+(mine === emoji ? ' is-active' : '')+'" data-emoji="'+emoji+'"><span>'+emoji+'</span><b>'+cnt+'</b></button>';
+}
+function itanohSyncHeartBtn($wrap, mine) {
+    var $btn = $wrap.find('.itanoh-cmt-heart-btn');
+    var on = mine === '❤️';
+    $btn.toggleClass('is-active', on);
+    $btn.find('i.bi').attr('class', on ? 'bi bi-heart-fill' : 'bi bi-heart');
+}
+function itanohApplyLocalReact($wrap, emoji) {
+    emoji = '❤️';
+    var mine = String($wrap.attr('data-mine') || '');
+    var counts = {};
+    $wrap.find('.itanoh-cmt-react-chip').each(function () {
+        var e = String($(this).attr('data-emoji') || '');
+        var c = parseInt($(this).find('b').text(), 10) || 0;
+        if (e) { counts[e] = c; }
+    });
+    if (mine && counts[mine]) {
+        counts[mine] = Math.max(0, counts[mine] - 1);
+        if (counts[mine] < 1) { delete counts[mine]; }
+    }
+    var nextMine = (mine === emoji) ? '' : emoji;
+    if (nextMine) {
+        counts[nextMine] = (counts[nextMine] || 0) + 1;
+    }
+    $wrap.attr('data-mine', nextMine);
+    $wrap.find('.itanoh-cmt-react-summary').html(itanohReactSummaryHtml(counts, nextMine));
+    itanohSyncHeartBtn($wrap, nextMine);
+}
+function itanohApplyReactHtml($wrap, html) {
+    var $next = $(html);
+    $wrap.replaceWith($next);
+    return $next;
+}
+function itanohBindCommentScroll(scroller) {
+    if (!scroller || scroller.dataset.scrollBound) { return; }
+    scroller.dataset.scrollBound = '1';
+    var hideTimer = null;
+    var showBar = function () {
+        scroller.classList.add('is-scrolling');
+        clearTimeout(hideTimer);
+        hideTimer = setTimeout(function () {
+            scroller.classList.remove('is-scrolling');
+        }, 700);
+    };
+    scroller.addEventListener('scroll', showBar, { passive: true });
+    scroller.addEventListener('wheel', showBar, { passive: true });
+    scroller.addEventListener('touchmove', showBar, { passive: true });
+}
+$(document).on('click', '.itanoh-cmt-reply-btn', function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    var commentId = parseInt($(this).attr('data-comment-id'), 10) || 0;
+    var name = String($(this).attr('data-name') || 'user');
+    var username = String($(this).attr('data-username') || '');
+    var $modal = $(this).closest('.commentModal');
+    if (!$modal.length || !commentId) { return; }
+    var postId = String($modal.attr('id') || '').replace('commentModal', '');
+    var $form = $modal.find('.itanoh-cmt-form');
+    $form.attr('data-reply-to', commentId)
+        .attr('data-reply-name', name)
+        .attr('data-reply-username', username);
+    $form.find('.itanoh-cmt-reply-hint').remove();
+    $form.prepend('<div class="itanoh-cmt-reply-hint">Replying to <b>'+itanohCmtEscape(name)+'</b> <button type="button" class="itanoh-cmt-reply-cancel">Cancel</button></div>');
+    $('#post_commen' + postId).attr('placeholder', 'Reply to ' + name + '...').trigger('focus');
+});
+$(document).on('input', '.post_commen', function () {
+    var $input = $(this);
+    var $form = $input.closest('.itanoh-cmt-form');
+    var mention = itanohDetectMention(this);
+    clearTimeout(itanohMentionTimer);
+    if (!mention) {
+        itanohHideMention($form);
+        return;
+    }
+    itanohMentionTimer = setTimeout(function () {
+        itanohFetchMentions($form, mention.query);
+    }, 120);
+});
+$(document).on('click', '.itanoh-cmt-mention-item', function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    var $item = $(this);
+    var $form = $item.closest('.itanoh-cmt-form');
+    var $input = $form.find('.post_commen');
+    var mention = itanohDetectMention($input[0]);
+    if (!mention) {
+        itanohHideMention($form);
+        return;
+    }
+    itanohApplyMention($input, mention.start, mention.end, String($item.attr('data-token') || ''));
+    itanohHideMention($form);
+});
+$(document).on('mousedown', '.itanoh-cmt-mention', function (e) {
+    e.preventDefault();
+});
+$(document).on('click', function (e) {
+    if (!$(e.target).closest('.itanoh-cmt-form').length) {
+        itanohHideMention();
+    }
+});
+$(document).on('hidden.bs.modal', '.commentModal', function () {
+    itanohHideMention($(this));
+});
+$(document).on('click', '.itanoh-cmt-reply-cancel', function (e) {
+    e.preventDefault();
+    var $modal = $(this).closest('.commentModal');
+    var postId = String($modal.attr('id') || '').replace('commentModal', '');
+    itanohClearReply(postId);
+});
+$(document).on('click', '.itanoh-cmt-delete', function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    var $btn = $(this);
+    var commentId = parseInt($btn.attr('data-comment-id'), 10) || 0;
+    var $box = $btn.closest('.post-comment_bx');
+    var $modal = $btn.closest('.commentModal');
+    var postId = String($modal.attr('id') || '').replace('commentModal', '');
+    if (!commentId || $btn.data('busy') || $box.hasClass('is-optimistic')) { return; }
+    if (!window.confirm('Delete this comment?')) { return; }
+    $btn.data('busy', 1);
+    var csrfName = $('.txt_csrfname').attr('name');
+    var csrfHash = $('.txt_csrfname').val();
+    $.ajax({
+        url: "<?php echo base_url(); ?>/delete-comment",
+        type: 'post',
+        dataType: 'json',
+        data: { comment_id: commentId, [csrfName]: csrfHash },
+        success: function (res) {
+            if (!(res && res.ok)) { return; }
+            var ids = res.deleted_ids || [commentId];
+            ids.forEach(function (cid) {
+                var $row = $('#show_comm1' + postId + ' .post-comment_bx[data-id="' + cid + '"]');
+                var parent = parseInt($row.attr('data-parent'), 10) || 0;
+                $row.remove();
+                if (!parent) {
+                    $('#show_comm1' + postId + ' .itanoh-cmt-replies[data-parent="' + cid + '"]').remove();
+                }
+            });
+            if (typeof res.count !== 'undefined') {
+                $('#text_commen' + postId).text(res.count);
+                $('#text_comment' + postId).text(res.count);
+            }
+        },
+        complete: function () {
+            $btn.data('busy', 0);
+        }
+    });
+});
+$(document).on('click', '.itanoh-cmt-heart-btn, .itanoh-cmt-react-chip', function (e) {
+    e.preventDefault();
+    e.stopPropagation();
+    var $wrap = $(this).closest('.itanoh-cmt-reacts');
+    var commentId = parseInt($wrap.attr('data-comment-id'), 10) || 0;
+    var emoji = '❤️';
+    if (!commentId || $wrap.data('busy')) {
+        return;
+    }
+    var prevMine = String($wrap.attr('data-mine') || '');
+    var prevSummary = $wrap.find('.itanoh-cmt-react-summary').html();
+    $wrap.data('busy', 1);
+    itanohApplyLocalReact($wrap, emoji);
+    var csrfName = $('.txt_csrfname').attr('name');
+    var csrfHash = $('.txt_csrfname').val();
+    $.ajax({
+        url: "<?php echo base_url(); ?>/add-comment-reaction",
+        type: 'post',
+        dataType: 'json',
+        data: { comment_id: commentId, emoji: emoji, [csrfName]: csrfHash },
+        success: function (res) {
+            if (res && res.ok) {
+                var mine = String(res.mine || '');
+                $wrap.attr('data-mine', mine);
+                $wrap.find('.itanoh-cmt-react-summary').html(itanohReactSummaryHtml(res.counts || {}, mine));
+                itanohSyncHeartBtn($wrap, mine);
+            } else {
+                $wrap.attr('data-mine', prevMine);
+                $wrap.find('.itanoh-cmt-react-summary').html(prevSummary);
+                itanohSyncHeartBtn($wrap, prevMine);
+            }
+        },
+        error: function () {
+            $wrap.attr('data-mine', prevMine);
+            $wrap.find('.itanoh-cmt-react-summary').html(prevSummary);
+            itanohSyncHeartBtn($wrap, prevMine);
+        },
+        complete: function () {
+            $wrap.data('busy', 0);
+        }
+    });
+});
 $("body").on("click", ".showCommBox", function(event){
     var showCommBoxId = $(this).attr('id');
     var id = parseInt(showCommBoxId.replace("showCommBox", ""), 10);
     if(!id){ return; }
+    var $feed = $(this).closest('.posts-box');
+    var feedCaption = $.trim($feed.find('.post-txt p, .post-txt, .itanoh-post-caption').first().text() || '');
+    var title = 'Comments';
     var $existing = $('#commentModal'+id);
     if($existing.length){
+        itanohCmtDone[id] = false;
+        itanohCmtBusy[id] = false;
+        itanohClearReply(id);
         $existing.modal('show');
         var openScroll = document.getElementById('cmt-scroll'+id);
-        if (openScroll) { openScroll.scrollTop = 0; }
+        if (openScroll) {
+            openScroll.scrollTop = 0;
+            itanohBindCommentScroll(openScroll);
+        }
+        itanohLoadCommentMeta(id);
+        itanohLoadComments(id, 0);
+        if (feedCaption) {
+            $existing.find('.itanoh-cmt-post').removeClass('is-empty');
+            $existing.find('.itanoh-cmt-caption').text(feedCaption).removeClass('is-empty');
+        }
         return;
     }
-    var title = $.trim($(this).closest('.posts-box').find('.post-header h5, .post-header a').first().text());
     var $box = $('#show_comm_box'+id);
     $box.html(itanohCommentShell(id, title));
     var $modal = $('#commentModal'+id);
+    if (feedCaption) {
+        $modal.find('.itanoh-cmt-post').removeClass('is-empty');
+        $modal.find('.itanoh-cmt-caption').text(feedCaption).removeClass('is-empty');
+    }
     $modal.appendTo('body').modal('show');
     var scroller = document.getElementById('cmt-scroll'+id);
     if (scroller) {
+        itanohBindCommentScroll(scroller);
         scroller.addEventListener('scroll', function(){ itanohCommentMore(scroller); });
         scroller.addEventListener('wheel', function(){ scroller.dataset.pull = '1'; itanohCommentMore(scroller); }, {passive:true});
         scroller.addEventListener('touchmove', function(){ scroller.dataset.pull = '1'; itanohCommentMore(scroller); }, {passive:true});
     }
+    itanohLoadCommentMeta(id);
     itanohLoadComments(id, 0);
 });
 
@@ -1599,13 +2265,20 @@ $("body").on("click", ".editPost", function(event){
 
 
         //$("#show_add").hide();
-        $('.add_friend').click(function(){
-            var $this = $(this);
-            var friend_id = $(this).val();
+        $(document).on('click', '.add_friend', function(){
+            var $btn = $(this);
+            if ($btn.hasClass('is-sending') || $btn.prop('disabled')) { return; }
+            var friend_id = $btn.val();
             var req_sent = '#req_sent'+friend_id;
             var delete_req = '#delete_req'+friend_id;
             var add_friend = '#add_friend'+friend_id;
             var remove_frnd = '#remove_frnd'+friend_id;
+            var prevText = $btn.text();
+            $btn.addClass('is-sending').prop('disabled', true).text('Sending...');
+            $(req_sent).addClass('is-sent').text('Sent').show();
+            $(delete_req).show();
+            $(add_friend).hide();
+            $(remove_frnd).hide();
 
             $.ajax({
                 url: "<?php echo base_url(); ?>/add-friend",
@@ -1613,13 +2286,26 @@ $("body").on("click", ".editPost", function(event){
                 data: {friend_id:friend_id},
                 cache: false,
                 success: function(result){
-                    if(result == 1)
+                    if(String(result).trim() == '1')
                     {
-                        $(req_sent).show();
+                        $(req_sent).addClass('is-sent').text('Sent').show();
                         $(delete_req).show();
                         $(add_friend).hide();
                         $(remove_frnd).hide();
                     }
+                    else
+                    {
+                        $(req_sent).hide().removeClass('is-sent');
+                        $(delete_req).hide();
+                        $(add_friend).show().removeClass('is-sending').prop('disabled', false).text(prevText || 'Follow');
+                        $(remove_frnd).show();
+                    }
+                },
+                error: function(){
+                    $(req_sent).hide().removeClass('is-sent');
+                    $(delete_req).hide();
+                    $(add_friend).show().removeClass('is-sending').prop('disabled', false).text(prevText || 'Follow');
+                    $(remove_frnd).show();
                 }
             });
         });
@@ -1735,4 +2421,81 @@ $("body").on("click", ".editPost", function(event){
     }
 
 </script>
+
+<script type="text/javascript">
+    
+$(document).ready(function () {
+
+    $('#pageMessages').hide();
+    $('#pageMessages1').hide();
+
+    $(document).on('click', '.addtocart', function (e) {
+
+        e.preventDefault();
+
+        var val = $(this).val();
+
+        var price = $('#price' + val).val();
+
+        var quantity = $('#quantity' + val).val();
+
+        var csrfName = $('.txt_csrfname').first().attr('name');
+        var csrfHash = $('.txt_csrfname').first().val();
+
+        var button = $(this);
+
+        $.ajax({
+
+            url: "<?php echo base_url(); ?>/cart",
+
+            type: 'POST',
+
+            data: {
+                id: val,
+                price: price,
+                quantity: quantity,
+                [csrfName]: csrfHash
+            },
+
+            cache: false,
+
+            success: function (response) {
+
+                if (response == 1) {
+
+                    $('#pageMessages').show();
+
+                    $('#pageMessages').html(
+                        '<div class="alert alert-success">' +
+                        'Produit ajouté avec succès au panier !' +
+                        '</div>'
+                    );
+
+                    $('#addtocart' + val).hide();
+
+                    $('#view_cart' + val).show();
+
+                }
+                else {
+
+                    $('#pageMessages1').show();
+
+                }
+
+            },
+
+            error: function () {
+
+                $('#pageMessages1').show();
+
+            }
+
+        });
+
+    });
+
+});
+
+</script>
+
 <?php include 'include/footer.php';?>

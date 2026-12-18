@@ -63,7 +63,15 @@ class StripeController extends BaseController
 
         extract($_REQUEST);
 
-        Stripe\Stripe::setApiKey(STRIPE_SECRET);
+        $stripe_key = env('STRIPE_KEY');
+        $stripe_secret = env('STRIPE_SECRET');
+
+        // Check keys
+        if (empty($stripe_key) || empty($stripe_secret)) {
+            die('Stripe keys not configured');
+        }
+
+        Stripe\Stripe::setApiKey($stripe_secret);
         $total_amount1 = $total_amount.'00';
         $total_amount1 = (float)$total_amount1;
         

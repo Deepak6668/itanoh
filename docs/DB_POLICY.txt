@@ -1,0 +1,23 @@
+ITANOH DATABASE POLICY
+======================
+
+1. Live DB structure that already exists must stay compatible.
+   - Do NOT rename existing tables/columns.
+   - Do NOT drop existing tables/columns used by live.
+   - Do NOT change meaning/type of existing columns unless explicitly approved.
+
+2. Allowed changes:
+   - ADD new tables
+   - ADD new columns (nullable or with safe defaults)
+   - ADD indexes
+
+3. For every schema add:
+   - Create CI4 migration in: app/Database/Migrations/
+   - Create matching SQL in: app/Database/Migrations/sql/
+   - Log it in: docs/WORKLOG.md
+
+4. MySQL 8 live note:
+   - Quote reserved names with backticks, e.g. `groups`
+
+5. Prefer additive runtime guards (IF NOT EXISTS / fieldExists) so local
+   and live do not break if migrate runs late.

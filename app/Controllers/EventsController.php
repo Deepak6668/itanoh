@@ -48,31 +48,53 @@ class EventsController extends BaseController
     }
     public function index()
     {
+        $session = session();
+        if (!$session->get('isLoggedIn')) {
+            return redirect()->to(base_url('login'));
+        }
         $db = db_connect();
-        $user_id = $this->session->id;
-        $data['friend_list'] = $this->friend_list();
+        $user_id = (int) $this->session->id;
         $SignupModel = model(SignupModel::class);
-        $data['detail'] = $SignupModel->where('user_id',$user_id)->first();
-        $sql1 = "SELECT * FROM events ORDER BY id DESC";
-        $query1 = $db->query($sql1);
-        $data['result'] = $query1->getResult();
-
-       
-        return view('events',$data);
+        $data['friend_list'] = $this->friend_list();
+        $data['detail'] = $SignupModel->where('user_id', $user_id)->first();
+        $data['result'] = $db->query("SELECT * FROM events ORDER BY id DESC")->getResult();
+        $data['page_url'] = 'events';
+        return view('events', $data);
     }
 
+    public function event_page($id = null)
+    {
+        $session = session();
+        if (!$session->get('isLoggedIn')) {
+            return redirect()->to(base_url('login'));
+        }
+        $id = (int) $id;
+        if ($id < 1) {
+            return redirect()->to(base_url('events'));
+        }
+        $db = db_connect();
+        $user_id = (int) $this->session->id;
+        $SignupModel = model(SignupModel::class);
+        $event = $db->query("SELECT * FROM events WHERE id = ".$id." LIMIT 1")->getRow();
+        if (empty($event)) {
+            return redirect()->to(base_url('events'));
+        }
+        $data['friend_list'] = $this->friend_list();
+        $data['detail'] = $SignupModel->where('user_id', $user_id)->first();
+        $data['event'] = $event;
+        $data['page_url'] = 'events';
+        return view('event-detail', $data);
+    }
 
     public function detail()
     {
-        extract($_GET);
+        $event_id = (int) ($this->request->getGet('event_id') ?? 0);
         $db = db_connect();
-        $sql1 = "SELECT * FROM events Where id = '".$event_id."'";
-        $query1 = $db->query($sql1);
-        $data['row'] = $query1->getRow();
-        if(!empty($data['row']))
-        {
-            return view('selected-event',$data);
+        $data['row'] = $db->query("SELECT * FROM events WHERE id = ".$event_id." LIMIT 1")->getRow();
+        if (!empty($data['row'])) {
+            return view('selected-event', $data);
         }
+        return $this->response->setBody('');
     }
 }
 ?>

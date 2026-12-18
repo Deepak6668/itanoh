@@ -1,411 +1,333 @@
-<?php include 'include/header.php';?> 
-    
-    <div class="d-flex">
+<?php include 'include/header.php';?>
+
+    <div class="d-flex itanoh-friends">
         <?php include 'include/sidebar.php';?>
 
         <div class="content w-100">
-            <div class="container-fluid p-0 profile-section">
+            <div class="container-fluid p-0 profile-section itanoh-friends-wrap">
                 <?php include 'include/verify-reminder.php';?>
-                <div class="d-flex justify-content-between">
-                    <div class="w-50 me-2">
-                        <h5 class="mb-3"><a href="javascript:void(0);" class="link text-main" id="show_frnd_list">Liste d'amis</a></h5>
-                    </div>
-                    <div class="w-50 text-end">
-                        <h5 class="mb-3"><a href="javascript:void(0);" class="link" id="show_frnd_req">Demande d'ami</a></h5>
-                    </div>
+
+                <div class="itanoh-friends-head">
+                    <h1>Amis</h1>
+                    <p>Gérez vos amis, demandes et suggestions</p>
+                </div>
+
+                <div class="itanoh-friends-tabs" role="tablist">
+                    <button type="button" class="itanoh-friends-tab is-active" id="show_frnd_list" data-panel="list">Liste d'amis</button>
+                    <button type="button" class="itanoh-friends-tab" id="show_frnd_req" data-panel="req">
+                        Demande d'ami
+                        <?php if (!empty($friend_re_count)) { ?>
+                            <span class="itanoh-friends-badge"><?php echo (int) $friend_re_count; ?></span>
+                        <?php } ?>
+                    </button>
                 </div>
 
                 <div class="row g-3" id="frnd_list">
                     <?php
-                        if(!isset($friend_list))
-                        {
+                    if (empty($friend_list)) {
+                        ?>
+                        <div class="col-12">
+                            <div class="itanoh-friends-empty">Pas d'ami!</div>
+                        </div>
+                        <?php
+                    } else {
+                        echo view('friends_cards', [
+                            'rows' => $friend_list,
+                            'type' => 'list',
+                            'more' => !empty($friend_list_more) ? 1 : 0,
+                            'next' => 1,
+                        ]);
+                    }
+                    ?>
+                </div>
+                <div class="itanoh-friends-loading" id="itanohFriendsLoading" aria-live="polite">
+                    <span></span>
+                    <p>Loading friends...</p>
+                </div>
+
+                <div id="frnd_req" style="display:none;">
+                    <div class="row g-3" id="request_list">
+                        <?php
+                        if (empty($friend_re)) {
                             ?>
-                            <div class="col-lg-4 col-md-4 col-sm-6 col-12">
-                                <div class="friend-list">
-                                    <div class="txt">
-                                        <h5 class="fs-6 mb-1">Pas d'ami!</h5>
-                                    </div>
-                                </div>
+                            <div class="col-12">
+                                <div class="itanoh-friends-empty">Aucune demande</div>
                             </div>
                             <?php
+                        } else {
+                            echo view('friends_cards', [
+                                'rows' => $friend_re,
+                                'type' => 'request',
+                                'more' => !empty($friend_re_more) ? 1 : 0,
+                                'next' => 1,
+                            ]);
                         }
-                        if(isset($friend_list))
-                        {
-                        foreach($friend_list as $frnds1)
-                        {
-                                
-                    ?>
-                    <div class="col-lg-4 col-md-4 col-sm-6 col-12" id="unfrnd<?php echo $frnds1->user_id;?>">
-                        <div class="friend-list">
-                            <div class="img1">
-                                <a href="<?php echo base_url() . '/' . $frnds1->username; ?>">
-                                    
-                                    <?php
-                                        $profile_pic = $frnds1->profile_pic;
-                                        if($profile_pic == null)
-                                        {
-                                            ?>
-                                            <img src="<?php echo base_url();?>/assets/images/user.jpg" alt="" class="img-fluid w-100">
-                                            <?php
-                                        }
-                                        else
-                                        {
-                                            ?>
-                                                <img src="<?php echo base_url() . '/' . $profile_pic;?>" class="img-fluid w-100" alt="">
-                                            <?php
-                                        }
-                                    ?>
-                                </a>
-                            </div>
-                            <div class="txt">
-                                <h5 class="fs-6 mb-1"><a href="<?php echo base_url() . '/' . $frnds1->username; ?>"><?php echo $frnds1->name;?></a></h5>
-                                <p class="text-muted mb-1"><?php echo $frnds1->username; ?></p>
-                                <div>
-                                    <input type="hidden" class="txt_csrfname" name="<?= csrf_token() ?>" value="<?= csrf_hash() ?>" />
-                                    <button value="<?php echo $frnds1->user_id;?>" class="btn btn1 mt-2 w-100 unfriend_req">Ne plus être ami</button>
-                                </div>
-                            </div>
-                        </div>
+                        ?>
                     </div>
-                    <?php
-                            
-                        }
-                    }
-                    ?>
-                </div>
-
-
-                <div class="row g-3" id="frnd_req">
-                    <?php
-
-                        if(isset($friend_re) && $friend_re != '')
-                        {
-                            $frnd = '';
-                        foreach($friend_re as $frnds)
-                        {
-                                $frnd = $frnds->request_status;
-                                if($frnd == 0)
-                                {
-                    ?>
-                    <div class="col-lg-4 col-md-4 col-sm-6 col-12" id="del_frnd<?php echo $frnds->user_id;?>">
-                        <div class="friend-list">
-                            <div class="img1">
-                                <a href="<?php echo base_url() . '/' . $frnds->username; ?>">
-                                    
-                                    <?php
-                                        $profile_pic = $frnds->profile_pic;
-                                        if($profile_pic == null)
-                                        {
-                                            ?>
-                                            <img src="<?php echo base_url();?>/assets/images/user.jpg" alt="" class="img-fluid w-100">
-                                            <?php
-                                        }
-                                        else
-                                        {
-                                            ?>
-                                                <img src="<?php echo base_url() . '/' . $profile_pic;?>" class="img-fluid w-100" alt="">
-                                            <?php
-                                        }
-                                    ?>
-                                </a>
-                            </div>
-                            <div class="txt">
-                                <h5 class="fs-6 mb-1"><a href="<?php echo base_url() . '/' . $frnds->username; ?>"><?php echo $frnds->name;?></a></h5>
-                                <p class="text-muted mb-1"><?php echo $frnds->username; ?></p>
-                                <div>
-                                    <input type="hidden" class="txt_csrfname" name="<?= csrf_token() ?>" value="<?= csrf_hash() ?>" />
-                                    <button value="<?php echo $frnds->user_id;?>" class="btn btn1 mt-2 w-100 confirm_req">Confirmer</button>
-                                    <!--<a id="delete_req" value="<?php echo $frnds->user_id;?>" class="btn btn1 btn-light mt-2 w-100 delete_req">Delete</a>-->
-                                    <button name="delete_req" id="<?php echo $frnds->user_id;?>" value="<?php echo $frnds->user_id;?>" class="btn btn1 btn-light mt-2 w-100 delete_req">Supprimer</button>
-                                </div>
-                            </div>
-                        </div>
+                    <div class="itanoh-friends-loading" id="itanohRequestLoading" aria-live="polite">
+                        <span></span>
+                        <p>Loading requests...</p>
                     </div>
-                    <?php
-                            }
-                        }
-                    }
-                    ?>
-                </div>
 
-                <hr class="hr1 my-5">
-
-            
-                <h5 class="mb-3">Les gens que vous connaissez peut-être</h5>
-                
-                <div class="row g-3">
-                <?php
-                if(!empty($friend_by))
-                {
-                    foreach($friend_by as $friend_by1)
-                    {
-                    ?>
-                    <div class="col-lg-4 col-md-4 col-sm-6 col-12">
-                        <div class="friend-list">
-                            <div class="img1">
-                                
-                                <a href="<?php echo base_url() . '/' . $friend_by1->username; ?>">
-                                    <?php
-                                        $profile_pic = $friend_by1->profile_pic;
-                                        if($profile_pic == null)
-                                        {
-                                            ?>
-                                            <img src="<?php echo base_url();?>/assets/images/user.jpg" alt="" class="img-fluid w-100">
-                                            <?php
-                                        }
-                                        else
-                                        {
-                                            ?>
-                                                <img src="<?php echo base_url() . '/' . $profile_pic;?>" class="img-fluid w-100" alt="">
-                                            <?php
-                                        }
-                                    ?>
-                                </a>
-                            </div>
-                            <div class="txt">
-                                <h5 class="fs-6 mb-1">
-                                    <a href="<?php echo base_url() . '/' . $friend_by1->username; ?>">
-                                        <?php echo $friend_by1->name;?>
-                                    </a>
-                                </h5>
-                                <p class="text-muted mb-1"><?php echo $friend_by1->username;?></p>
-                                <div>
-                                    <input type="hidden" class="txt_csrfname" name="<?= csrf_token() ?>" value="<?= csrf_hash() ?>" />
-                                
-                                    <button class="btn btn1 mt-2 w-100 req_sent" id="req_sent<?php echo $friend_by1->user_id;?>" value="<?php echo $friend_by1->user_id;?>">Demande envoyée</button>
-
-                                    <button id="delete_req<?php echo $friend_by1->user_id;?>" value="<?php echo $friend_by1->user_id;?>" class="btn btn1 btn-light mt-2 w-100 delete_req1">Supprimer la demande</button>
-                                
-                                    <button class="btn btn1 mt-2 w-100 add_friend" id="add_friend<?php echo $friend_by1->user_id;?>" value="<?php echo $friend_by1->user_id;?>" style="display: none;">Ajouter un ami</button>
-                        
-                                    <button id="remove_frnd<?php echo $friend_by1->user_id;?>" value="<?php echo $friend_by1->user_id;?>" class="btn btn1 btn-light mt-2 w-100 remove_frnd" style="display: none;">Retirer</button>
-                                        
-                                      
-                                </div>
-                            </div>
-                        </div>
+                    <div class="col-12">
+                        <h6 class="itanoh-friends-sub">Demandes envoyées</h6>
                     </div>
+                    <div class="row g-3" id="sent_list">
                         <?php
-                    }
-                }
-                if(isset($peope_may_know) && $peope_may_know != '')
-                {
-                    $sts = '';
-                    foreach($peope_may_know as $detail2)
-                    {
-                        foreach($detail2 as $detail1)
-                        {
+                        if (empty($friend_by)) {
                             ?>
-                        <div class="col-lg-4 col-md-4 col-sm-6 col-12 " id="re_hide<?php echo $detail1->user_id;?>">
-                            <div class="friend-list">
-                                <div class="img1">
-                                    <a href="<?php echo base_url().'/'.$detail1->username; ?>">
-                                        <?php
-                                        $profile_pic = $detail1->profile_pic;
-                                        if($profile_pic == null)
-                                        {
-                                            ?>
-                                        <img src="<?php echo base_url();?>/assets/images/user.jpg" alt="" class="img-fluid w-100">
-                                            <?php
-                                        }
-                                        else
-                                        {
-                                            ?>
-                                        <img src="<?php echo base_url() . '/' . $profile_pic;?>" class="img-fluid w-100" alt="">
-                                            <?php
-                                        }
-                                        ?>
-                                    </a>
-                                </div>
-                                <div class="txt">
-                                    <h5 class="fs-6 mb-1"><a href="<?php echo base_url() . '/' . $detail1->username; ?>"><?php echo $detail1->name;?></a></h5>
-                                    <p class="text-muted mb-1"><?php echo $detail1->username;?></p>
-                                    <div>
-                                        <input type="hidden" class="txt_csrfname" name="<?= csrf_token() ?>" value="<?= csrf_hash() ?>" />
-                                        <?php
-                                            //$sts = $detail1->request_status;
-                                            if($sts == null)
-                                            {
-                                                ?>
-                                                <button class="btn btn1 mt-2 w-100 req_sent" id="req_sent<?php echo $detail1->user_id;?>" value="<?php echo $detail1->user_id;?>" style="display: none;">Demande envoyée</button>
-
-                                                <button id="delete_req<?php echo $detail1->user_id;?>" value="<?php echo $detail1->user_id;?>" class="btn btn1 btn-light mt-2 w-100 delete_req1" style="display: none;">Supprimer la demande</button>
-                                            
-                                                <button class="btn btn1 mt-2 w-100 add_friend" id="add_friend<?php echo $detail1->user_id;?>" value="<?php echo $detail1->user_id;?>">Ajouter un ami</button>
-                                    
-                                                <button id="remove_frnd<?php echo $detail1->user_id;?>" value="<?php echo $detail1->user_id;?>" class="btn btn1 btn-light mt-2 w-100 remove_frnd">Retirer</button>
-                                                <?php
-                                            }
-                                            else
-                                            {
-                                                ?>
-                                                
-                                                <?php
-                                            }
-                                        ?>
-                                        
-                                        
-                                    </div>
-                                </div>
+                            <div class="col-12">
+                                <div class="itanoh-friends-empty">Aucune demande envoyée</div>
                             </div>
-                        </div>
-                    <?php
+                            <?php
+                        } else {
+                            echo view('friends_cards', [
+                                'rows' => $friend_by,
+                                'type' => 'sent',
+                                'more' => !empty($friend_by_more) ? 1 : 0,
+                                'next' => 1,
+                            ]);
                         }
-
-                    }
-                }
-                ?>
-                </div>
-            </div>
-        </div>
-
-        <div class="message-box">
-            <div class="scrollbar">
-                
-
-                <div class="inner">
-                    <h6 class="text-muted fw-500 mb-4 text-uppercase">Friends</h6>
-                    <div class="chatslist">
-                        <?php
-                            include('friend-list.php');
-                        ?>                    
+                        ?>
+                    </div>
+                    <div class="itanoh-friends-loading" id="itanohSentLoading" aria-live="polite">
+                        <span></span>
+                        <p>Loading sent...</p>
                     </div>
                 </div>
 
-               
-            </div>
-
-            <div class="search-box2">
-                <input type="text" class="form-control" placeholder="Search" fdprocessedid="7o5ggc">
-                <i class="fa-solid fa-search icon d-none d-lg-block"></i>
+                <div class="itanoh-friends-suggest">
+                    <h5>Les gens que vous connaissez peut-être</h5>
+                    <div class="row g-3" id="suggest_list">
+                        <?php
+                        if (empty($peope_may_know)) {
+                            ?>
+                            <div class="col-12">
+                                <div class="itanoh-friends-empty">Aucune suggestion</div>
+                            </div>
+                            <?php
+                        } else {
+                            echo view('friends_cards', [
+                                'rows' => $peope_may_know,
+                                'type' => 'suggest',
+                                'more' => !empty($suggest_more) ? 1 : 0,
+                                'next' => 1,
+                            ]);
+                        }
+                        ?>
+                    </div>
+                    <div class="itanoh-friends-loading" id="itanohSuggestLoading" aria-live="polite">
+                        <span></span>
+                        <p>Loading more...</p>
+                    </div>
+                </div>
             </div>
         </div>
+
+        <?php include('friend-list.php'); ?>
     </div>
-<!--<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery-validate/1.19.0/jquery.validate.min.js"> </script> -->
 
 <script type="text/javascript">
-    $("document").ready(function(){
+(function () {
+    var feeds = {
+        list: { page: 1, busy: false, done: <?php echo empty($friend_list_more) ? 'true' : 'false'; ?>, box: '#frnd_list', loader: '#itanohFriendsLoading' },
+        request: { page: 1, busy: false, done: <?php echo empty($friend_re_more) ? 'true' : 'false'; ?>, box: '#request_list', loader: '#itanohRequestLoading' },
+        sent: { page: 1, busy: false, done: <?php echo empty($friend_by_more) ? 'true' : 'false'; ?>, box: '#sent_list', loader: '#itanohSentLoading' },
+        suggest: { page: 1, busy: false, done: <?php echo empty($suggest_more) ? 'true' : 'false'; ?>, box: '#suggest_list', loader: '#itanohSuggestLoading' }
+    };
+    var userScrolled = false;
+    var activePanel = 'list';
 
+    function stripMeta(html) {
+        var meta = /<!--itanoh more="(\d)" next="(\d+)"-->/.exec(html || '');
+        return {
+            more: meta ? meta[1] === '1' : false,
+            next: meta ? parseInt(meta[2], 10) || 0 : 0,
+            html: (html || '').replace(/<!--itanoh[\s\S]*?-->/, '')
+        };
+    }
 
-        //$("#show_add").hide();
-        $('.add_friend').click(function(){
+    function showLoader(id, on) {
+        $(id).toggleClass('is-on', !!on);
+    }
 
-            var $this = $(this);
-            var friend_id = $(this).val();
-            
-            var req_sent = '#req_sent'+friend_id;
-            var delete_req = '#delete_req'+friend_id;
-            var add_friend = '#add_friend'+friend_id;
-            var remove_frnd = '#remove_frnd'+friend_id;
+    function loadFriends(type) {
+        var feed = feeds[type];
+        if (!feed || feed.busy || feed.done) { return; }
+        if (type === 'list' && activePanel !== 'list') { return; }
+        if ((type === 'request' || type === 'sent') && activePanel !== 'req') { return; }
+        feed.busy = true;
+        showLoader(feed.loader, true);
+        $.ajax({
+            url: "<?php echo base_url(); ?>/load_more_friends?type=" + type + "&page=" + feed.page,
+            type: 'get',
+            dataType: 'html',
+            cache: false
+        }).done(function (response) {
+            var parsed = stripMeta(response);
+            showLoader(feed.loader, false);
+            if ($.trim(parsed.html) !== '') {
+                $(feed.box).find('.itanoh-friends-empty').closest('.col-12').remove();
+                $(feed.box).append(parsed.html);
+            }
+            if (!parsed.more) {
+                feed.done = true;
+            } else {
+                feed.page = parsed.next;
+            }
+            feed.busy = false;
+        }).fail(function () {
+            showLoader(feed.loader, false);
+            feed.busy = false;
+        });
+    }
 
-                $.ajax({
-                    url: "<?php echo base_url(); ?>/add-friend",
-                    type: "GET",
-                    data: {friend_id:friend_id
-                    },
-                    cache: false,
-                    success: function(result){
-                        if(result == 1)
-                        {
-                            $(req_sent).show();
-                            $(delete_req).show();
-                            $(add_friend).hide();
-                            $(remove_frnd).hide();
-                        }
-                    }
-                });
+    function nearBottom($el) {
+        if (!$el.length || !$el.is(':visible')) { return false; }
+        var viewBottom = $(window).scrollTop() + $(window).height();
+        return viewBottom > ($el.offset().top + $el.outerHeight() - 140);
+    }
+
+    function maybeLoad() {
+        if (!userScrolled) { return; }
+        if (activePanel === 'list') {
+            if (nearBottom($('#frnd_list'))) { loadFriends('list'); }
+        }
+        if (activePanel === 'req') {
+            if (nearBottom($('#request_list'))) { loadFriends('request'); }
+            if (nearBottom($('#sent_list'))) { loadFriends('sent'); }
+        }
+        var $suggest = $('#suggest_list');
+        if ($suggest.length && nearBottom($suggest)) {
+            loadFriends('suggest');
+        }
+    }
+
+    $(window).on('wheel touchmove scroll', function () {
+        userScrolled = true;
+        maybeLoad();
+    });
+
+    $(document).ready(function () {
+        $('#frnd_req').hide();
+        $('#show_frnd_req').on('click', function () {
+            activePanel = 'req';
+            $('#show_frnd_list').removeClass('is-active');
+            $('#show_frnd_req').addClass('is-active');
+            $('#frnd_list').hide();
+            $('#itanohFriendsLoading').removeClass('is-on');
+            $('#frnd_req').show();
         });
 
-        $('.confirm_req').click(function(){
-            var confirm_id = $(this).val();
-
-            var csrfName = $('.txt_csrfname').attr('name'); // CSRF Token name
-            var csrfHash = $('.txt_csrfname').val();
-            $.ajax({
-                    url: "<?php echo base_url(); ?>/request-confirm",
-                    type: "GET",
-                    data: {confirm_id:confirm_id,[csrfName]: csrfHash
-                    },
-                    cache: false,
-                    success: function(result){
-                        $("#del_frnd"+confirm_id).hide();
-                    }
-            });
+        $('#show_frnd_list').on('click', function () {
+            activePanel = 'list';
+            $('#show_frnd_list').addClass('is-active');
+            $('#show_frnd_req').removeClass('is-active');
+            $('#frnd_req').hide();
+            $('#itanohRequestLoading, #itanohSentLoading').removeClass('is-on');
+            $('#frnd_list').show();
         });
 
-        $('.remove_frnd').click(function(){
-            var remove_friend = $(this).val();
-            var id_n = this.id;
-            var csrfName = $('.txt_csrfname').attr('name'); // CSRF Token name
-            var csrfHash = $('.txt_csrfname').val();
-
-            var friend_id = $(this).val();
-
-            var req_sent = '#req_sent'+friend_id;
-            var delete_req = '#delete_req'+friend_id;
-            var add_friend = '#add_friend'+friend_id;
-            var remove_frnd = '#remove_frnd'+friend_id;
-            
+        $(document).on('click', '.add_friend', function () {
+            var $btn = $(this);
+            if ($btn.hasClass('is-sending') || $btn.prop('disabled')) { return; }
+            var friend_id = $btn.val();
+            var req_sent = '#req_sent' + friend_id;
+            var delete_req = '#delete_req' + friend_id;
+            var add_friend = '#add_friend' + friend_id;
+            var remove_frnd = '#remove_frnd' + friend_id;
+            var prevText = $btn.text();
+            $btn.addClass('is-sending').prop('disabled', true).text('Envoi...');
+            $(req_sent).addClass('is-sent').text('Demande envoyée').show();
+            $(delete_req).show();
+            $(add_friend).hide();
+            $(remove_frnd).hide();
             $.ajax({
-                url:"<?php echo base_url();?>/remove-friend",
-                type: "get",
-                data: {remove_friend:friend_id,[csrfName]: csrfHash},
-                cache: false,
-                success: function(result){
-                    $('#re_hide'+friend_id).hide();
-                }
-                });
-            
-        });
-
-        $('.delete_req').click(function(){
-            var delete_req = $(this).val();
-            var id_n = this.id;
-            var csrfName = $('.txt_csrfname').attr('name'); // CSRF Token name
-            var csrfHash = $('.txt_csrfname').val();
-
-            $.ajax({
-                url:"<?php echo base_url();?>/delete-request",
-                type: "get",
-                data: {delete_req:delete_req,[csrfName]: csrfHash},
-                cache: false,
-                success: function(result){
-                    console.log(result);
-                   $('#del_frnd'+id_n).hide();
-                }
-            });
-        });
-        
-        $('.delete_req1').click(function(){
-
-            var delete_req = $(this).val();
-            var $this = $(this);
-
-            var friend_id = $(this).val();
-
-            var hide_request = '#de'+friend_id;
-            var add_frd = '#add'+friend_id;
-
-            value = $(hide_request).text();
-
-
-
-            var req_sent = '#req_sent'+friend_id;
-            var delete_req1 = '#delete_req'+friend_id;
-            var add_friend = '#add_friend'+friend_id;
-            var remove_frnd = '#remove_frnd'+friend_id;
-
-            
-
-            $.ajax({
-                url:"<?php echo base_url();?>/delete-request",
+                url: "<?php echo base_url(); ?>/add-friend",
                 type: "GET",
-                data: {delete_req:delete_req},
+                data: {friend_id: friend_id},
                 cache: false,
-                success: function(result){
+                success: function (result) {
+                    if (String(result).trim() == '1') {
+                        $(req_sent).addClass('is-sent').text('Demande envoyée').show();
+                        $(delete_req).show();
+                        $(add_friend).hide();
+                        $(remove_frnd).hide();
+                    } else {
+                        $(req_sent).hide().removeClass('is-sent');
+                        $(delete_req).hide();
+                        $(add_friend).show().removeClass('is-sending').prop('disabled', false).text(prevText || 'Ajouter un ami');
+                        $(remove_frnd).show();
+                    }
+                },
+                error: function () {
+                    $(req_sent).hide().removeClass('is-sent');
+                    $(delete_req).hide();
+                    $(add_friend).show().removeClass('is-sending').prop('disabled', false).text(prevText || 'Ajouter un ami');
+                    $(remove_frnd).show();
+                }
+            });
+        });
 
-                    if(result == 1)
-                    {
+        $(document).on('click', '.confirm_req', function () {
+            var confirm_id = $(this).val();
+            var csrfName = $('.txt_csrfname').attr('name');
+            var csrfHash = $('.txt_csrfname').val();
+            $.ajax({
+                url: "<?php echo base_url(); ?>/request-confirm",
+                type: "GET",
+                data: {confirm_id: confirm_id, [csrfName]: csrfHash},
+                cache: false,
+                success: function () {
+                    $("#del_frnd" + confirm_id).hide();
+                }
+            });
+        });
+
+        $(document).on('click', '.remove_frnd', function () {
+            var friend_id = $(this).val();
+            var csrfName = $('.txt_csrfname').attr('name');
+            var csrfHash = $('.txt_csrfname').val();
+            $.ajax({
+                url: "<?php echo base_url();?>/remove-friend",
+                type: "get",
+                data: {remove_friend: friend_id, [csrfName]: csrfHash},
+                cache: false,
+                success: function () {
+                    $('#re_hide' + friend_id).hide();
+                }
+            });
+        });
+
+        $(document).on('click', '.delete_req', function () {
+            var delete_req = $(this).val();
+            var id_n = this.id;
+            var csrfName = $('.txt_csrfname').attr('name');
+            var csrfHash = $('.txt_csrfname').val();
+            $.ajax({
+                url: "<?php echo base_url();?>/delete-request",
+                type: "get",
+                data: {delete_req: delete_req, [csrfName]: csrfHash},
+                cache: false,
+                success: function () {
+                    $('#del_frnd' + id_n).hide();
+                }
+            });
+        });
+
+        $(document).on('click', '.delete_req1', function () {
+            var friend_id = $(this).val();
+            var req_sent = '#req_sent' + friend_id;
+            var delete_req1 = '#delete_req' + friend_id;
+            var add_friend = '#add_friend' + friend_id;
+            var remove_frnd = '#remove_frnd' + friend_id;
+            $.ajax({
+                url: "<?php echo base_url();?>/delete-request",
+                type: "GET",
+                data: {delete_req: friend_id},
+                cache: false,
+                success: function (result) {
+                    if (result == 1) {
                         $(req_sent).hide();
                         $(delete_req1).hide();
                         $(add_friend).show();
@@ -414,42 +336,23 @@
                 }
             });
         });
-        
-    });
-</script>
-<script type="text/javascript">
-    $("document").ready(function(){
-        $('#frnd_req').hide();
-        $('#show_frnd_req').click(function(){
-            $('#show_frnd_list').removeClass('text-main');
-            $('#show_frnd_req').addClass('text-main');
-            $('#frnd_list').hide();
-            $('#frnd_req').show();
-        });
 
-        $('#show_frnd_list').click(function(){
-            $('#show_frnd_list').addClass('text-main');
-            $('#show_frnd_req').removeClass('text-main');
-            $('#frnd_req').hide();
-            $('#frnd_list').show();
-        });
-
-        $('.unfriend_req').click(function(){
-        var unfriend_req = $(this).val();
-        var csrfName = $('.txt_csrfname').attr('name'); // CSRF Token name
-        var csrfHash = $('.txt_csrfname').val();
+        $(document).on('click', '.unfriend_req', function () {
+            var unfriend_req = $(this).val();
+            var csrfName = $('.txt_csrfname').attr('name');
+            var csrfHash = $('.txt_csrfname').val();
             $.ajax({
-                    url: "<?php echo base_url(); ?>/unfriend-request",
-                    type: "POST",
-                    data: {unfriend_req:unfriend_req,[csrfName]: csrfHash
-                    },
-                    cache: false,
-                    success: function(result){
-                        $("#unfrnd"+unfriend_req).hide();
-                    }
+                url: "<?php echo base_url(); ?>/unfriend-request",
+                type: "POST",
+                data: {unfriend_req: unfriend_req, [csrfName]: csrfHash},
+                cache: false,
+                success: function () {
+                    $("#unfrnd" + unfriend_req).hide();
+                }
             });
         });
     });
+})();
 </script>
 
 <?php include 'include/footer.php';?>

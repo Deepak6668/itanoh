@@ -97,18 +97,16 @@
     Fancybox.bind('[data-fancybox="photos"]', {
     }); 
     
-    $(document).mousemove(function(event){
-      resetInteractionTimeout();
-    });
-    $(document).mousedown(function(event){
-      resetInteractionTimeout();
-    });
-    $(document).keypress(function(event){
-      resetInteractionTimeout();
-    });
-    
+    var itanohLastPing = 0;
+    var itanohPingBusy = false;
     function resetInteractionTimeout()
     {
+        var now = Date.now();
+        if (itanohPingBusy || (now - itanohLastPing) < 60000) {
+            return;
+        }
+        itanohLastPing = now;
+        itanohPingBusy = true;
         $.ajax({
             url: "<?php echo base_url(); ?>/update-login-time",
             type: "get",
@@ -116,15 +114,20 @@
             cache: false,
             success: function(result)
             {
-                // console.log(result);
                 if(result=='loggedout')
                 {
                   window.location.href= "<?php echo base_url(); ?>/logout"; 
                 }
+            },
+            complete: function() {
+                itanohPingBusy = false;
             }
-
         });
     }
+    $(document).on('mousedown keypress', function(){
+      resetInteractionTimeout();
+    });
+    setInterval(resetInteractionTimeout, 120000);
 
     $(function(){
     
@@ -231,26 +234,58 @@
         });
     });
     
+    function itanohVerifyShowState(state) {
+        var $box = $('#verify-reminder');
+        if (!$box.length) { return; }
+        $box.show();
+        $box.find('.itanoh-verify-state').hide();
+        $box.removeClass('alert-danger alert-warning alert-success alert-info');
+        if (state === 'wait') {
+            $box.addClass('alert-warning');
+            $('#verifyWaitState').show();
+        } else if (state === 'ok') {
+            $box.addClass('alert-success');
+            $('#verifyOkState').show();
+        } else if (state === 'err') {
+            $box.addClass('alert-danger');
+            $('#verifyErrState').show();
+        } else {
+            $box.addClass('alert-danger');
+            $('#verifyAskState').show();
+        }
+    }
     function send_verification_link()
     {
+        if (window.itanohVerifyBusy) { return; }
+        window.itanohVerifyBusy = true;
+        itanohVerifyShowState('wait');
         $.ajax({
             type: 'get',
             url: "<?php echo base_url(); ?>/send-verify-mail",
-            data: {
-                "test": "test"
-            },
+            data: { "test": "test" },
             success: function(data) {
-                if(data=='verified' || data=='sent')
-                {
-                    var result = "Un lien de vérification est envoyé à votre compte de messagerie. Vérifiez s'il vous plaît";
-                    toastr.options.positionClass='toast-bottom-right';
-                    toastr.success("", result);
+                var res = String(data || '').trim();
+                if (res === 'verified' || res === 'sent') {
+                    itanohVerifyShowState('ok');
+                    if (typeof toastr !== 'undefined') {
+                        toastr.options.positionClass = 'toast-bottom-right';
+                        toastr.success('', "Un lien de vérification a été envoyé à votre e-mail.");
+                    }
+                } else {
+                    $('#verifyErrText').text(res || "L'envoi de l'e-mail a échoué. Réessayez.");
+                    itanohVerifyShowState('err');
+                    if (typeof toastr !== 'undefined') {
+                        toastr.options.positionClass = 'toast-bottom-right';
+                        toastr.error('', res || "Échec de l'envoi");
+                    }
                 }
-                else
-                {
-                    toastr.options.positionClass='toast-bottom-right';
-                    toastr.error("", data);
-                }
+            },
+            error: function() {
+                $('#verifyErrText').text("L'envoi de l'e-mail a échoué. Réessayez.");
+                itanohVerifyShowState('err');
+            },
+            complete: function() {
+                window.itanohVerifyBusy = false;
             }
         });
     }
@@ -544,7 +579,7 @@ for(i=0; i<=divLen; i++)
           },
     });
 }
-}, 2000);
+}, 4000);
 <?php } ?> 
 
 function loadIt()
@@ -556,7 +591,7 @@ function loadIt()
 
 }
 
-setInterval(loadIt, 2000);
+setInterval(loadIt, 10000);
 
     $(document).ready(function() {
         $('#user_notifi').click(function(){
@@ -1028,7 +1063,7 @@ function createAlert(title, summary, details, severity, dismissible, autoDismiss
                     $('.nav-dynamic').html(result);
                 }
             });
-        }, 1000);
+        }, 15000);
 
         setInterval(function() {
             $.ajax({
@@ -1057,7 +1092,7 @@ function createAlert(title, summary, details, severity, dismissible, autoDismiss
                     }
                 }
             });
-        }, 3000);
+        }, 12000);
     });
     
     
@@ -1286,7 +1321,7 @@ $("body").on("click", "#submit_report", function(event){
                 }
             },
         });
-    }, 5000);
+    }, 12000);
     
 /*Emoji daynamic on posts*/
 function emojiFunction(id)

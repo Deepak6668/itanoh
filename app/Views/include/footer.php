@@ -113,18 +113,17 @@
     Fancybox.bind('[data-fancybox="photos"]', {
     }); 
     
-    $(document).mousemove(function(event){
-      resetInteractionTimeout();
-    });
-    $(document).mousedown(function(event){
-      resetInteractionTimeout();
-    });
-    $(document).keypress(function(event){
-      resetInteractionTimeout();
-    });
-    
+    // Throttle: was firing AJAX on every mouse move (major lag).
+    var itanohLastPing = 0;
+    var itanohPingBusy = false;
     function resetInteractionTimeout()
     {
+        var now = Date.now();
+        if (itanohPingBusy || (now - itanohLastPing) < 60000) {
+            return;
+        }
+        itanohLastPing = now;
+        itanohPingBusy = true;
         $.ajax({
             url: "<?php echo base_url(); ?>/update-login-time",
             type: "get",
@@ -132,15 +131,21 @@
             cache: false,
             success: function(result)
             {
-                // console.log(result);
                 if(result=='loggedout')
                 {
                   window.location.href= "<?php echo base_url(); ?>/logout"; 
                 }
+            },
+            complete: function() {
+                itanohPingBusy = false;
             }
-
         });
     }
+    $(document).on('mousedown keypress', function(){
+      resetInteractionTimeout();
+    });
+    // Soft presence ping every 2 min (instead of mousemove flood)
+    setInterval(resetInteractionTimeout, 120000);
 
     $(function(){
     
@@ -247,26 +252,58 @@
         });
     });
     
+    function itanohVerifyShowState(state) {
+        var $box = $('#verify-reminder');
+        if (!$box.length) { return; }
+        $box.show();
+        $box.find('.itanoh-verify-state').hide();
+        $box.removeClass('alert-danger alert-warning alert-success alert-info');
+        if (state === 'wait') {
+            $box.addClass('alert-warning');
+            $('#verifyWaitState').show();
+        } else if (state === 'ok') {
+            $box.addClass('alert-success');
+            $('#verifyOkState').show();
+        } else if (state === 'err') {
+            $box.addClass('alert-danger');
+            $('#verifyErrState').show();
+        } else {
+            $box.addClass('alert-danger');
+            $('#verifyAskState').show();
+        }
+    }
     function send_verification_link()
     {
+        if (window.itanohVerifyBusy) { return; }
+        window.itanohVerifyBusy = true;
+        itanohVerifyShowState('wait');
         $.ajax({
             type: 'get',
             url: "<?php echo base_url(); ?>/send-verify-mail",
-            data: {
-                "test": "test"
-            },
+            data: { "test": "test" },
             success: function(data) {
-                if(data=='verified' || data=='sent')
-                {
-                    var result = "Un lien de vérification est envoyé à votre compte de messagerie. Vérifiez s'il vous plaît";
-                    toastr.options.positionClass='toast-bottom-right';
-                    toastr.success("", result);
+                var res = String(data || '').trim();
+                if (res === 'verified' || res === 'sent') {
+                    itanohVerifyShowState('ok');
+                    if (typeof toastr !== 'undefined') {
+                        toastr.options.positionClass = 'toast-bottom-right';
+                        toastr.success('', "Un lien de vérification a été envoyé à votre e-mail.");
+                    }
+                } else {
+                    $('#verifyErrText').text(res || "L'envoi de l'e-mail a échoué. Réessayez.");
+                    itanohVerifyShowState('err');
+                    if (typeof toastr !== 'undefined') {
+                        toastr.options.positionClass = 'toast-bottom-right';
+                        toastr.error('', res || "Échec de l'envoi");
+                    }
                 }
-                else
-                {
-                    toastr.options.positionClass='toast-bottom-right';
-                    toastr.error("", data);
-                }
+            },
+            error: function() {
+                $('#verifyErrText').text("L'envoi de l'e-mail a échoué. Réessayez.");
+                itanohVerifyShowState('err');
+            },
+            complete: function() {
+                window.itanohVerifyBusy = false;
             }
         });
     }
@@ -560,7 +597,7 @@ for(i=0; i<=divLen; i++)
           },
     });
 }
-}, 2000);
+}, 4000);
 <?php } ?> 
 
 function loadIt()
@@ -572,7 +609,7 @@ function loadIt()
 
 }
 
-setInterval(loadIt, 2000);
+setInterval(loadIt, 10000);
 
     $(document).ready(function() {
         $('#user_notifi').click(function(){
@@ -597,72 +634,359 @@ setInterval(loadIt, 2000);
         $('#body-section').click(function(){
             $('#notifi_content').hide();
         });
-        $("body").on("click", ".like_clic", function(event){
-            var like_id = $(this).attr('id');
-            var type = $(this).attr('type');
-            if(type != undefined)
-            {
-                var type = 'page';
+        (function () {
+            var REACT_META = {
+                like:  { icon: 'bi-hand-thumbs-up-fill', cls: 'itanoh-r-like',  label: 'Like',  emoji: '👍' },
+                love:  { icon: 'bi-heart-fill',          cls: 'itanoh-r-love',  label: 'Love',  emoji: '❤️' },
+                haha:  { icon: 'bi-emoji-laughing-fill', cls: 'itanoh-r-haha',  label: 'Haha',  emoji: '😆' },
+                wow:   { icon: 'bi-emoji-surprise-fill', cls: 'itanoh-r-wow',   label: 'Wow',   emoji: '😮' },
+                sad:   { icon: 'bi-emoji-frown-fill',    cls: 'itanoh-r-sad',   label: 'Sad',   emoji: '😢' },
+                angry: { icon: 'bi-emoji-angry-fill',    cls: 'itanoh-r-angry', label: 'Angry', emoji: '😡' }
+            };
+            var hoverTimer = null;
+            var openWrap = null;
+            var reactBusy = {};
+
+            function csrfPair() {
+                return {
+                    name: $('.txt_csrfname').attr('name'),
+                    hash: $('.txt_csrfname').val()
+                };
             }
-            var like_val = $(this).val();
-            var like_coun = '#text_black'+like_val;
-            var $btn = $('#'+like_id);
-            var wasLiked = $btn.hasClass('text-main');
-            var count = parseInt($(like_coun).text(), 10) || 0;
-            if(wasLiked)
-            {
-                $btn.removeClass('text-main').find('i.bi').removeClass('bi-heart-fill').addClass('bi-heart');
-                $(like_coun).text(Math.max(0, count - 1));
+
+            function ensureReactModal() {
+                if ($('#itanohReactModal').length) { return; }
+                $('body').append(
+                    '<div id="itanohReactModal" class="itanoh-react-modal" aria-hidden="true">' +
+                        '<div class="itanoh-react-modal-card">' +
+                            '<div class="itanoh-react-modal-head">' +
+                                '<div class="itanoh-react-modal-tabs" id="itanohReactTabs"></div>' +
+                                '<button type="button" class="itanoh-react-modal-close" aria-label="Fermer">&times;</button>' +
+                            '</div>' +
+                            '<div class="itanoh-react-modal-body" id="itanohReactList"><div class="itanoh-react-modal-loading">Chargement...</div></div>' +
+                        '</div>' +
+                    '</div>'
+                );
             }
-            else
-            {
-                $btn.addClass('text-main').find('i.bi').removeClass('bi-heart').addClass('bi-heart-fill');
-                $(like_coun).text(count + 1);
+
+            function closePicker() {
+                $('.itanoh-like-wrap.is-open').removeClass('is-open');
+                openWrap = null;
             }
+
+            function paintPostReact(postId, mine, count, top) {
+                var $foot = $('.itanoh-post-foot[data-post-id="' + postId + '"]');
+                if (!$foot.length) { return; }
+                $foot.attr('data-mine', mine || '');
+                var $btn = $('#like_id' + postId);
+                var $count = $('#text_black' + postId);
+                var $icons = $('#react_icons' + postId);
+                var $summary = $foot.find('.itanoh-reacts-open');
+                $count.text(count || 0);
+                $summary.toggleClass('is-empty', !(count > 0));
+
+                var iconsHtml = '';
+                (top || []).forEach(function (rk) {
+                    var m = REACT_META[rk];
+                    if (!m) { return; }
+                    iconsHtml += '<i class="bi ' + m.icon + ' ' + m.cls + '" data-react="' + rk + '"></i>';
+                });
+                $icons.html(iconsHtml);
+
+                $btn.removeClass('text-main itanoh-reacted itanoh-reacted-like itanoh-reacted-love itanoh-reacted-haha itanoh-reacted-wow itanoh-reacted-sad itanoh-reacted-angry');
+                $foot.find('.itanoh-react-opt').removeClass('is-active');
+                if (mine && REACT_META[mine]) {
+                    var meta = REACT_META[mine];
+                    $btn.addClass('text-main itanoh-reacted itanoh-reacted-' + mine)
+                        .attr('data-react', mine)
+                        .find('i.bi').attr('class', 'bi ' + meta.icon);
+                    $btn.find('.itanoh-like-label').text(meta.label);
+                    $foot.find('.itanoh-react-opt[data-react="' + mine + '"]').addClass('is-active');
+                } else {
+                    $btn.attr('data-react', 'like')
+                        .find('i.bi').attr('class', 'bi bi-hand-thumbs-up');
+                    $btn.find('.itanoh-like-label').text('Like');
+                }
+            }
+
+            function sendPostReact(postId, react) {
+                if (!postId || reactBusy[postId]) { return; }
+                reactBusy[postId] = true;
+                closePicker();
+                var csrf = csrfPair();
+                var data = { like_val: postId, react: react, format: 'json' };
+                if (csrf.name) { data[csrf.name] = csrf.hash; }
+                $.ajax({
+                    url: "<?php echo base_url(); ?>/add-like",
+                    type: "POST",
+                    data: data,
+                    dataType: 'json',
+                    cache: false
+                }).done(function (res) {
+                    if (res && res.ok) {
+                        paintPostReact(postId, res.mine || '', res.count || 0, res.top || []);
+                    }
+                }).always(function () {
+                    reactBusy[postId] = false;
+                });
+            }
+
+            function escapeHtml(str) {
+                return $('<div>').text(str || '').html();
+            }
+
+            function renderReactList(res, filter) {
+                var counts = (res && res.counts) || {};
+                var total = (res && res.count) || 0;
+                var list = (res && res.list) || [];
+                var tabs = '<button type="button" class="itanoh-react-tab' + (!filter ? ' is-active' : '') + '" data-filter="">All <b>' + total + '</b></button>';
+                Object.keys(REACT_META).forEach(function (rk) {
+                    var c = counts[rk] || 0;
+                    if (!c) { return; }
+                    tabs += '<button type="button" class="itanoh-react-tab' + (filter === rk ? ' is-active' : '') + '" data-filter="' + rk + '" title="' + REACT_META[rk].label + '">' +
+                        REACT_META[rk].emoji + ' <b>' + c + '</b></button>';
+                });
+                $('#itanohReactTabs').html(tabs);
+
+                if (!list.length) {
+                    $('#itanohReactList').html('<div class="itanoh-react-modal-empty">Aucune réaction</div>');
+                    return;
+                }
+                var html = '';
+                list.forEach(function (row) {
+                    var m = REACT_META[row.react] || REACT_META.like;
+                    var profile = "<?php echo base_url(); ?>/" + (row.username || '');
+                    var action = '';
+                    if (!row.is_me && !row.is_friend) {
+                        if (row.request_sent) {
+                            action = '<span class="itanoh-react-row-action"><button type="button" class="itanoh-react-add-friend is-sent" disabled>Request sent</button></span>';
+                        } else {
+                            action = '<span class="itanoh-react-row-action"><button type="button" class="itanoh-react-add-friend" data-user-id="' + row.user_id + '">Add Friend</button></span>';
+                        }
+                    }
+                    html += '<div class="itanoh-react-row" data-user-id="' + row.user_id + '">' +
+                        '<a class="itanoh-react-row-avatar" href="' + profile + '">' +
+                            '<img src="' + (row.profile_pic || '') + '" alt="">' +
+                            '<span class="itanoh-react-row-badge" title="' + m.label + '">' + m.emoji + '</span>' +
+                        '</a>' +
+                        '<div class="itanoh-react-row-meta">' +
+                            '<a class="itanoh-react-row-name" href="' + profile + '">' + escapeHtml(row.name || '') +
+                            (row.is_me ? ' <em>(you)</em>' : '') + '</a>' +
+                            '<span class="itanoh-react-row-sub"><span class="itanoh-react-row-emoji">' + m.emoji + '</span> ' + escapeHtml(m.label) + '</span>' +
+                        '</div>' +
+                        action +
+                    '</div>';
+                });
+                $('#itanohReactList').html(html);
+            }
+
+            function openReactModal(postId, filter) {
+                ensureReactModal();
+                var $modal = $('#itanohReactModal');
+                $modal.addClass('is-open').attr('data-post-id', postId).attr('aria-hidden', 'false');
+                $('#itanohReactList').html('<div class="itanoh-react-modal-loading">Chargement...</div>');
+                var csrf = csrfPair();
+                var data = { post_id: postId, filter: filter || '' };
+                if (csrf.name) { data[csrf.name] = csrf.hash; }
+                $.ajax({
+                    url: "<?php echo base_url(); ?>/get-post-likes",
+                    type: "POST",
+                    data: data,
+                    dataType: 'json',
+                    cache: false
+                }).done(function (res) {
+                    if (res && res.ok) {
+                        renderReactList(res, filter || '');
+                    } else {
+                        $('#itanohReactList').html('<div class="itanoh-react-modal-empty">Impossible de charger</div>');
+                    }
+                }).fail(function () {
+                    $('#itanohReactList').html('<div class="itanoh-react-modal-empty">Impossible de charger</div>');
+                });
+            }
+
+            var finePointer = window.matchMedia('(hover: hover) and (pointer: fine)');
+            function canHoverReact() {
+                return finePointer.matches;
+            }
+
+            $("body").on("mouseenter", ".itanoh-like-wrap", function () {
+                if (!canHoverReact()) { return; }
+                var $wrap = $(this);
+                clearTimeout(hoverTimer);
+                hoverTimer = setTimeout(function () {
+                    $('.itanoh-like-wrap.is-open').not($wrap).removeClass('is-open');
+                    $wrap.addClass('is-open');
+                    openWrap = $wrap;
+                }, 350);
+            });
+            $("body").on("mouseleave", ".itanoh-like-wrap", function () {
+                if (!canHoverReact()) { return; }
+                clearTimeout(hoverTimer);
+                hoverTimer = setTimeout(closePicker, 450);
+            });
+            $("body").on("mouseenter", ".itanoh-react-picker", function () {
+                if (!canHoverReact()) { return; }
+                clearTimeout(hoverTimer);
+            });
+
+            var pressTimer = null;
+            var pressOpened = false;
+            $("body").on("touchstart", ".itanoh-like-wrap .like_clic", function (e) {
+                var $wrap = $(this).closest('.itanoh-like-wrap');
+                pressOpened = false;
+                pressTimer = setTimeout(function () {
+                    pressOpened = true;
+                    $('.itanoh-like-wrap.is-open').not($wrap).removeClass('is-open');
+                    $wrap.addClass('is-open');
+                    openWrap = $wrap;
+                }, 380);
+            });
+            $("body").on("touchend touchmove touchcancel", ".itanoh-like-wrap .like_clic", function (e) {
+                clearTimeout(pressTimer);
+                if (pressOpened) {
+                    e.preventDefault();
+                }
+            });
+            $(window).on('scroll.itanohReactPicker', function () {
+                if ($('.itanoh-like-wrap.is-open').length) {
+                    closePicker();
+                }
+            });
+
+            $("body").on("click", ".itanoh-react-opt", function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                var postId = $(this).data('post-id') || $(this).closest('.itanoh-post-foot').data('post-id');
+                var react = $(this).data('react');
+                sendPostReact(postId, react);
+            });
+
+            $("body").on("click", ".itanoh-react-add-friend", function (e) {
+                e.preventDefault();
+                e.stopPropagation();
+                var $btn = $(this);
+                if ($btn.hasClass('is-sending') || $btn.hasClass('is-sent') || $btn.prop('disabled')) { return; }
+                var friendId = $btn.data('user-id');
+                if (!friendId) { return; }
+                $btn.addClass('is-sending').prop('disabled', true).text('Sending...');
+                $.ajax({
+                    url: "<?php echo base_url(); ?>/add-friend",
+                    type: "GET",
+                    data: { friend_id: friendId },
+                    cache: false
+                }).done(function (result) {
+                    if (String(result).trim() === '1') {
+                        $btn.removeClass('is-sending').addClass('is-sent').text('Request sent');
+                    } else {
+                        $btn.removeClass('is-sending').prop('disabled', false).text('Add Friend');
+                    }
+                }).fail(function () {
+                    $btn.removeClass('is-sending').prop('disabled', false).text('Add Friend');
+                });
+            });
+
+            $("body").on("click", ".itanoh-reacts-open", function (e) {
+                e.preventDefault();
+                var postId = $(this).data('post-id');
+                var count = parseInt($('#text_black' + postId).text(), 10) || 0;
+                if (count < 1) { return; }
+                openReactModal(postId, '');
+            });
+
+            $("body").on("click", "#itanohReactTabs .itanoh-react-tab", function () {
+                var postId = $('#itanohReactModal').attr('data-post-id');
+                openReactModal(postId, $(this).data('filter') || '');
+            });
+            $("body").on("click", ".itanoh-react-modal-close, #itanohReactModal", function (e) {
+                if (e.target !== this && !$(e.target).hasClass('itanoh-react-modal-close')) { return; }
+                $('#itanohReactModal').removeClass('is-open').attr('aria-hidden', 'true');
+            });
+
+            $("body").on("click", ".like_clic", function(event){
+                if ($(this).closest('.itanoh-video-act').length || $(this).hasClass('itanoh-video-act')) {
+                    return;
+                }
+                if (pressOpened) {
+                    pressOpened = false;
+                    event.preventDefault();
+                    return;
+                }
+                event.preventDefault();
+                var $btn = $(this);
+                if (!$btn.closest('.itanoh-post-foot').length && !$btn.hasClass('itanoh-action')) {
+                    // older markup fallback — legacy toggle
+                    var like_val = $btn.val();
+                    var like_coun = '#text_black' + like_val;
+                    var wasLiked = $btn.hasClass('text-main');
+                    var count = parseInt($(like_coun).text(), 10) || 0;
+                    var csrf = csrfPair();
+                    var payload = { like_val: like_val, type: 'page' };
+                    if (csrf.name) { payload[csrf.name] = csrf.hash; }
+                    if (wasLiked) {
+                        $btn.removeClass('text-main');
+                        $(like_coun).text(Math.max(0, count - 1));
+                    } else {
+                        $btn.addClass('text-main');
+                        $(like_coun).text(count + 1);
+                    }
+                    $.ajax({
+                        url: "<?php echo base_url(); ?>/add-like",
+                        type: "POST",
+                        data: payload,
+                        cache: false
+                    });
+                    return;
+                }
+                var postId = $btn.val();
+                var mine = String($btn.closest('.itanoh-post-foot').attr('data-mine') || '');
+                if (mine) {
+                    sendPostReact(postId, mine);
+                } else {
+                    sendPostReact(postId, 'like');
+                }
+            });
+
+            $(document).on('click', function (e) {
+                if (!$(e.target).closest('.itanoh-like-wrap').length) {
+                    closePicker();
+                }
+            });
+        })();
+    });
+    function like_post(id)
+    {
+        var $foot = $('.itanoh-post-foot[data-post-id="' + id + '"]');
+        if ($foot.length) {
+            var mine = String($foot.attr('data-mine') || '');
             var csrfName = $('.txt_csrfname').attr('name');
             var csrfHash = $('.txt_csrfname').val();
+            var data = { like_val: id, react: mine || 'like', format: 'json' };
+            if (csrfName) { data[csrfName] = csrfHash; }
             $.ajax({
                 url: "<?php echo base_url(); ?>/add-like",
                 type: "POST",
-                data: {like_val:like_val,type:type,[csrfName]:csrfHash
-                },
+                data: data,
+                dataType: 'json',
                 cache: false,
-                success: function(result){
-                    var liked = String(result).trim() === '1';
-                    if(liked === !wasLiked)
-                    {
-                        return;
+                success: function (res) {
+                    if (!res || !res.ok) { return; }
+                    var $btn = $('#like_id' + id);
+                    $('#text_black' + id).text(res.count || 0);
+                    if (res.mine) {
+                        $btn.addClass('text-main');
+                        $foot.attr('data-mine', res.mine);
+                    } else {
+                        $btn.removeClass('text-main');
+                        $foot.attr('data-mine', '');
                     }
-                    if(liked)
-                    {
-                        $btn.addClass('text-main').find('i.bi').removeClass('bi-heart').addClass('bi-heart-fill');
-                        $(like_coun).text(count + 1);
-                    }
-                    else
-                    {
-                        $btn.removeClass('text-main').find('i.bi').removeClass('bi-heart-fill').addClass('bi-heart');
-                        $(like_coun).text(Math.max(0, count - (wasLiked ? 1 : 0)));
-                    }
-                },
-                error: function(){
-                    if(wasLiked)
-                    {
-                        $btn.addClass('text-main').find('i.bi').removeClass('bi-heart').addClass('bi-heart-fill');
-                    }
-                    else
-                    {
-                        $btn.removeClass('text-main').find('i.bi').removeClass('bi-heart-fill').addClass('bi-heart');
-                    }
-                    $(like_coun).text(count);
                 }
             });
-        });
-    });
-    function like_post(id) 
-    {
+            return;
+        }
         var like_coun = '#text_black'+id;
         var like_count_val = $(like_coun).text();
-        var csrfName = $('.txt_csrfname').attr('name'); // CSRF Token name
+        var csrfName = $('.txt_csrfname').attr('name');
         var csrfHash = $('.txt_csrfname').val();
         $.ajax({
                 url: "<?php echo base_url(); ?>/add-like",
@@ -689,23 +1013,14 @@ setInterval(loadIt, 2000);
                         if(like_count_val == 0)
                         {}
                         else
-
                         {
-
                             countval1 = parseInt(like_count_val)-1;
-
                             $(like_coun).text(countval1);
-
                         }
-
                         $('#like_id'+id).removeClass('text-main');
-
                     }
-
                 }
-
             });
-
     }
 
 </script>
@@ -1044,6 +1359,7 @@ function createAlert(title, summary, details, severity, dismissible, autoDismiss
 
     $(document).ready(function()
     {
+        // Was 1s / 3s — too heavy; slowed whole app + uploads.
         setInterval(function() {
                 var csrfName = $('.txt_csrfname').attr('name');
                 var csrfHash = $('.txt_csrfname').val();
@@ -1056,7 +1372,7 @@ function createAlert(title, summary, details, severity, dismissible, autoDismiss
                     $('.nav-dynamic').html(result);
                 }
             });
-        }, 1000);
+        }, 15000);
 
         setInterval(function() {
             $.ajax({
@@ -1085,7 +1401,7 @@ function createAlert(title, summary, details, severity, dismissible, autoDismiss
                     }
                 }
             });
-        }, 3000);
+        }, 12000);
     });
     
     
@@ -1143,22 +1459,34 @@ $("body").on("click", "#submit_report", function(event){
                 $('#groupuser'+id).text('Requested'); 
                 $('.currentgroupuser').text('Requested');
                 $('.sugg-'+id).hide();
-                $('.sugge-'+id).show();
+                $('.sugge-'+id).show().addClass('is-requested');
             }
         }).fail(function (jqXHR, ajaxOptions, thrownError) {
             console.log('No response');
         });
     }
     
-    function friendsearch(name)
-    {
-        $('.pages-box').removeClass('d-flex');
-        $('.pages-box').hide();
-        $('[class~='+name+']').addClass('d-flex');
-        if(name=="")
-        {
-            $('.pages-box').addClass('d-flex');
-        }
+    if (!window.itanohAmiesReady) {
+        window.friendsearch = function (name) {
+            name = (name || '').toString().trim().toLowerCase();
+            var $items = $('.message-box .chatslist .pages-box, .message-box .chatslist .itanoh-amies-row');
+            var $empty = $('#itanohAmiesSearchEmpty');
+            var $loading = $('#itanohAmiesLoading');
+            $loading.addClass('is-on');
+            setTimeout(function () {
+                var shown = 0;
+                $items.each(function () {
+                    var n = (($(this).attr('data-name') || $(this).text() || '') + '').toLowerCase();
+                    var ok = !name || n.indexOf(name) !== -1;
+                    $(this).toggle(ok).toggleClass('d-flex', ok);
+                    if (ok) { shown++; }
+                });
+                if ($empty.length) {
+                    $empty.toggle(!!name && shown === 0);
+                }
+                $loading.removeClass('is-on');
+            }, 180);
+        };
     }
 
     function group_setting(id) {
@@ -1314,7 +1642,7 @@ $("body").on("click", "#submit_report", function(event){
                 }
             },
         });
-    }, 5000);
+    }, 12000);
     
 /*Emoji daynamic on posts*/
 function emojiFunction(id)
@@ -1388,28 +1716,39 @@ function emojiFunction(id)
     
     // Event listener for modal show
     var myModal = document.getElementById('storyModal');
+    if (myModal) {
     myModal.addEventListener('shown.bs.modal', function () {
+        var $root = $('.swiperStory2');
+        var slideCount = $root.find('.swiper-wrapper > .swiper-slide').length;
+        var multi = slideCount > 1;
+        $root.toggleClass('is-single-story', !multi);
+        $root.find('.swiper-button-prev, .swiper-button-next').toggle(multi);
+        if (swiperStory2 && swiperStory2.destroy) {
+            try { swiperStory2.destroy(true, true); } catch (err) {}
+            swiperStory2 = null;
+        }
         swiperStory2 = new Swiper('.swiperStory2', {
-            loop: true,
+            loop: multi,
             spaceBetween: 0,
             slidesPerView: 1,
     	    speed: 500,
-            autoplay: {
+            allowTouchMove: multi,
+            autoplay: multi ? {
                 delay: 30000,
                 disableOnInteraction: false
-            },
+            } : false,
             pagination: {
                 el: ".swiper-pagination",
                 // type: "fraction"
             },
-            navigation: {
+            navigation: multi ? {
                 nextEl: '.swiper-button-next',
                 prevEl: '.swiper-button-prev',
-            },
+            } : false,
             watchSlidesProgress: true,
             on: {
                 slideChangeTransitionStart: function () {
-                    var videos = document.querySelectorAll('.swiper-slide video');
+                    var videos = document.querySelectorAll('.swiperStory2 .swiper-slide video');
                     videos.forEach(function(video) {
                         video.pause();
                         video.currentTime = 0;
@@ -1417,7 +1756,7 @@ function emojiFunction(id)
                 },
                 slideChangeTransitionEnd: function () {
                     var activeSlide = this.slides[this.activeIndex];
-                    var video = activeSlide.querySelector('video');
+                    var video = activeSlide && activeSlide.querySelector('video');
                     if (video) {
                         video.muted = false;
                         video.play();
@@ -1429,13 +1768,546 @@ function emojiFunction(id)
 
     // Optional: Destroy Swiper when the modal is hidden
     myModal.addEventListener('hidden.bs.modal', function () {
-      if (swiper) {
-        swiperStory2.destroy(true, true);
+      if (swiperStory2) {
+        try { swiperStory2.destroy(true, true); } catch (err) {}
+        swiperStory2 = null;
       }
     });
-    
+    }
 
+    function itanohPaintStoryReacts($wrap, mine) {
+        mine = String(mine || '');
+        var on = mine === '❤️';
+        $wrap.attr('data-mine', on ? '❤️' : '');
+        var $btn = $wrap.find('.itanoh-story-heart-btn');
+        if (!$btn.length) {
+            $wrap.html(
+                '<button type="button" class="itanoh-story-heart-btn'+(on ? ' is-active' : '')+'" data-emoji="❤️" title="Like" aria-label="Like">' +
+                '<i class="bi bi-heart'+(on ? '-fill' : '')+'"></i></button>'
+            );
+            return;
+        }
+        $btn.toggleClass('is-active', on);
+        $btn.find('i.bi').attr('class', on ? 'bi bi-heart-fill' : 'bi bi-heart');
+        $btn.find('.itanoh-story-heart-count').remove();
+    }
+    $(document).on('click', '.itanoh-story-heart-btn', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        var $wrap = $(this).closest('.itanoh-story-reacts');
+        var storyId = parseInt($wrap.attr('data-story-id'), 10) || 0;
+        if (!storyId || $wrap.data('busy')) { return; }
+        var emoji = '❤️';
+        var prevMine = String($wrap.attr('data-mine') || '');
+        var nextMine = (prevMine === emoji) ? '' : emoji;
+        $wrap.data('busy', 1);
+        itanohPaintStoryReacts($wrap, nextMine);
+        var csrfName = $('.txt_csrfname').attr('name');
+        var csrfHash = $('.txt_csrfname').val();
+        $.ajax({
+            url: "<?php echo base_url(); ?>/add-story-reaction",
+            type: 'post',
+            dataType: 'json',
+            data: { story_id: storyId, emoji: emoji, [csrfName]: csrfHash },
+            success: function (res) {
+                if (res && res.ok) { itanohPaintStoryReacts($wrap, res.mine || ''); }
+                else { itanohPaintStoryReacts($wrap, prevMine); }
+            },
+            error: function () { itanohPaintStoryReacts($wrap, prevMine); },
+            complete: function () { $wrap.data('busy', 0); }
+        });
+    });
+    function itanohSendStoryReply($footer) {
+        var $input = $footer.find('.itanoh-story-reply-input');
+        var text = $.trim($input.val() || '');
+        var storyId = parseInt($footer.attr('data-story-id'), 10) || 0;
+        if (!text || !storyId || $footer.data('busy')) { return; }
+        $footer.data('busy', 1);
+        var $send = $footer.find('.itanoh-story-send-btn').prop('disabled', true);
+        var csrfName = $('.txt_csrfname').attr('name');
+        var csrfHash = $('.txt_csrfname').val();
+        $.ajax({
+            url: "<?php echo base_url(); ?>/add-story-comment",
+            type: 'post',
+            dataType: 'json',
+            data: { story_id: storyId, comment: text, [csrfName]: csrfHash },
+            success: function (res) {
+                if (res && res.ok) {
+                    $input.val('');
+                    if (window.toastr) {
+                        toastr.options.positionClass = 'toast-bottom-right';
+                        toastr.success('', 'Sent to chat');
+                    }
+                } else if (window.toastr) {
+                    toastr.options.positionClass = 'toast-bottom-right';
+                    toastr.error('', 'Could not send');
+                }
+            },
+            error: function () {
+                if (window.toastr) {
+                    toastr.options.positionClass = 'toast-bottom-right';
+                    toastr.error('', 'Could not send');
+                }
+            },
+            complete: function () {
+                $footer.data('busy', 0);
+                $send.prop('disabled', false);
+            }
+        });
+    }
+    $(document).on('click', '.itanoh-story-send-btn', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        itanohSendStoryReply($(this).closest('.itanoh-story-footer'));
+    });
+    $(document).on('keydown', '.itanoh-story-reply-input', function (e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            itanohSendStoryReply($(this).closest('.itanoh-story-footer'));
+        }
+    });
+    var itanohStorySendId = 0;
+    function itanohRenderStoryFriendPick(list) {
+        var $box = $('#itanohStorySendList').empty();
+        if (!list || !list.length) {
+            $box.html('<p class="itanoh-story-send-empty">No friends found</p>');
+            return;
+        }
+        list.forEach(function (f) {
+            var id = parseInt(f.id, 10) || 0;
+            if (!id) { return; }
+            var name = $('<div/>').text(f.name || '').html();
+            var user = $('<div/>').text(f.username ? ('@' + f.username) : '').html();
+            var pic = $('<div/>').text(f.pic || '').html();
+            $box.append(
+                '<label class="itanoh-story-send-row">' +
+                '<input type="checkbox" class="itanoh-story-send-check" value="'+id+'">' +
+                '<img src="'+pic+'" alt="">' +
+                '<span class="itanoh-story-send-meta"><b>'+name+'</b>'+(user ? '<small>'+user+'</small>' : '')+'</span>' +
+                '</label>'
+            );
+        });
+    }
+    function itanohLoadStoryFriends(q) {
+        $.ajax({
+            url: "<?php echo base_url(); ?>/mention-friends",
+            type: 'get',
+            dataType: 'json',
+            data: { q: q || '', limit: 40 },
+            success: function (res) {
+                itanohRenderStoryFriendPick((res && res.list) ? res.list : []);
+            },
+            error: function () {
+                itanohRenderStoryFriendPick([]);
+            }
+        });
+    }
+    $(document).on('click', '.itanoh-story-share-btn', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        itanohStorySendId = parseInt($(this).attr('data-story-id'), 10) || 0;
+        if (!itanohStorySendId) { return; }
+        $('#itanohStorySendSearch').val('');
+        itanohLoadStoryFriends('');
+        var el = document.getElementById('itanohStorySendModal');
+        if (el && window.bootstrap && bootstrap.Modal) {
+            bootstrap.Modal.getOrCreateInstance(el).show();
+        }
+    });
+    $(document).on('input', '#itanohStorySendSearch', function () {
+        var q = $.trim($(this).val() || '');
+        clearTimeout(window.__itanohStorySendTimer);
+        window.__itanohStorySendTimer = setTimeout(function () { itanohLoadStoryFriends(q); }, 220);
+    });
+    $(document).on('click', '#itanohStorySendConfirm', function (e) {
+        e.preventDefault();
+        var ids = [];
+        $('#itanohStorySendList .itanoh-story-send-check:checked').each(function () {
+            var id = parseInt($(this).val(), 10) || 0;
+            if (id) { ids.push(id); }
+        });
+        if (!itanohStorySendId || !ids.length) {
+            if (window.toastr) {
+                toastr.options.positionClass = 'toast-bottom-right';
+                toastr.error('', 'Select at least one friend');
+            }
+            return;
+        }
+        var $btn = $(this).prop('disabled', true);
+        var csrfName = $('.txt_csrfname').attr('name');
+        var csrfHash = $('.txt_csrfname').val();
+        $.ajax({
+            url: "<?php echo base_url(); ?>/send-story-to-friends",
+            type: 'post',
+            dataType: 'json',
+            data: { story_id: itanohStorySendId, friend_ids: ids, [csrfName]: csrfHash },
+            success: function (res) {
+                if (res && res.ok) {
+                    var el = document.getElementById('itanohStorySendModal');
+                    if (el && window.bootstrap && bootstrap.Modal) {
+                        bootstrap.Modal.getOrCreateInstance(el).hide();
+                    }
+                    if (window.toastr) {
+                        toastr.options.positionClass = 'toast-bottom-right';
+                        toastr.success('', 'Story sent');
+                    }
+                } else if (window.toastr) {
+                    toastr.options.positionClass = 'toast-bottom-right';
+                    toastr.error('', 'Could not send story');
+                }
+            },
+            error: function () {
+                if (window.toastr) {
+                    toastr.options.positionClass = 'toast-bottom-right';
+                    toastr.error('', 'Could not send story');
+                }
+            },
+            complete: function () { $btn.prop('disabled', false); }
+        });
+    });
+    var itanohStoryCommentId = 0;
+    var itanohStoryCommentCanPost = 0;
+    var itanohStoryCommentIsOwner = 0;
+    var itanohStoryCommentParentId = 0;
+    var itanohStoryCommentEmojiPicker = null;
+    function itanohInsertAtCursor(input, text) {
+        if (!input) { return; }
+        var start = input.selectionStart || 0;
+        var end = input.selectionEnd || 0;
+        var val = String(input.value || '');
+        input.value = val.slice(0, start) + text + val.slice(end);
+        var pos = start + String(text).length;
+        try {
+            input.setSelectionRange(pos, pos);
+        } catch (err) {}
+        input.focus();
+    }
+    function itanohInitStoryCommentEmoji() {
+        var button = document.getElementById('itanohStoryCommentEmoji');
+        var input = document.getElementById('itanohStoryCommentInput');
+        if (!button || !input || typeof EmojiButton === 'undefined' || itanohStoryCommentEmojiPicker) {
+            return;
+        }
+        itanohStoryCommentEmojiPicker = new EmojiButton({ position: 'top-start', autoHide: false });
+        itanohStoryCommentEmojiPicker.on('emoji', function (emoji) {
+            itanohInsertAtCursor(input, emoji);
+        });
+        button.addEventListener('mousedown', function (event) {
+            event.preventDefault();
+            event.stopPropagation();
+        });
+        button.addEventListener('click', function (event) {
+            event.preventDefault();
+            event.stopPropagation();
+            itanohStoryCommentEmojiPicker.togglePicker(button);
+            setTimeout(function () {
+                document.querySelectorAll('body > .wrapper').forEach(function (el) {
+                    if (el.querySelector('.emoji-picker')) {
+                        el.style.zIndex = '1065';
+                    }
+                });
+            }, 0);
+        });
+    }
+    function itanohStoryCommentHeartHtml(id, loved, likes) {
+        var likeBadge = likes > 0 ? '<b class="itanoh-story-cmt-like-count">'+likes+'</b>' : '';
+        return '<button type="button" class="itanoh-story-cmt-heart'+(loved ? ' is-active' : '')+'" data-comment-id="'+id+'" title="Like" aria-label="Like">' +
+            '<i class="bi bi-heart'+(loved ? '-fill' : '')+'"></i>'+likeBadge+'</button>';
+    }
+    function itanohStoryCommentRowHtml(item, isOwner) {
+        var name = $('<div/>').text(item.name || 'User').html();
+        var text = $('<div/>').text(item.text || '').html();
+        var pic = $('<div/>').text(item.pic || '').html();
+        var id = parseInt(item.id, 10) || 0;
+        var loved = (item.loved == 1 || item.loved === true);
+        var likes = parseInt(item.likes, 10) || 0;
+        var isReply = (item.is_reply == 1 || item.is_reply === true || parseInt(item.parent_id, 10) > 0);
+        var del = (item.mine == 1 || item.mine === true)
+            ? '<button type="button" class="itanoh-story-comment-del" data-comment-id="'+id+'" title="Delete" aria-label="Delete"><i class="bi bi-trash3"></i></button>'
+            : '';
+        var replyBtn = (isOwner && !isReply)
+            ? '<button type="button" class="itanoh-story-comment-reply" data-comment-id="'+id+'" data-name="'+name+'" title="Reply">Reply</button>'
+            : '';
+        var repliesHtml = '';
+        if (!isReply && item.replies && item.replies.length) {
+            repliesHtml = '<div class="itanoh-story-comment-replies">';
+            item.replies.forEach(function (reply) {
+                repliesHtml += itanohStoryCommentRowHtml($.extend({}, reply, { is_reply: 1 }), isOwner);
+            });
+            repliesHtml += '</div>';
+        }
+        return '<div class="itanoh-story-comment-block'+(isReply ? ' is-reply' : '')+'" data-comment-id="'+id+'">' +
+            '<div class="itanoh-story-comment-row" data-comment-id="'+id+'">' +
+            '<img src="'+pic+'" alt="">' +
+            '<div class="itanoh-story-comment-body"><b>'+name+'</b><span>'+text+'</span>'+replyBtn+'</div>' +
+            '<div class="itanoh-story-comment-actions">' +
+            del +
+            itanohStoryCommentHeartHtml(id, loved, likes) +
+            '</div></div>' + repliesHtml + '</div>';
+    }
+    function itanohRenderStoryCommentsModalList(list, isOwner) {
+        var $list = $('#itanohStoryCommentsList').empty();
+        if (!list || !list.length) {
+            $list.html('<p class="itanoh-story-comments-empty">No comments yet</p>');
+            return;
+        }
+        list.forEach(function (item) {
+            $list.append(itanohStoryCommentRowHtml(item, !!isOwner));
+        });
+    }
+    function itanohClearStoryCommentReplyTarget() {
+        itanohStoryCommentParentId = 0;
+        $('#itanohStoryCommentReplyHint').addClass('d-none').text('');
+        $('#itanohStoryCommentInput').attr('placeholder', 'Write a comment...');
+    }
+    function itanohOpenStoryCommentsModal(storyId, canPost) {
+        itanohStoryCommentId = parseInt(storyId, 10) || 0;
+        itanohStoryCommentCanPost = 1;
+        itanohStoryCommentIsOwner = 0;
+        itanohClearStoryCommentReplyTarget();
+        if (!itanohStoryCommentId) { return; }
+        $('#itanohStoryCommentsCompose').show();
+        $('#itanohStoryCommentInput').val('');
+        $('#itanohStoryCommentsList').html('<p class="itanoh-story-comments-empty">Loading...</p>');
+        itanohInitStoryCommentEmoji();
+        var el = document.getElementById('itanohStoryCommentsModal');
+        if (el && window.bootstrap && bootstrap.Modal) {
+            bootstrap.Modal.getOrCreateInstance(el).show();
+        }
+        $.ajax({
+            url: "<?php echo base_url(); ?>/story-comments",
+            type: 'get',
+            dataType: 'json',
+            data: { story_id: itanohStoryCommentId },
+            success: function (res) {
+                itanohStoryCommentIsOwner = (res && parseInt(res.is_owner, 10) === 1) ? 1 : 0;
+                itanohRenderStoryCommentsModalList((res && res.list) ? res.list : [], itanohStoryCommentIsOwner);
+            },
+            error: function () {
+                itanohRenderStoryCommentsModalList([], 0);
+            }
+        });
+    }
+    $(document).on('click', '.itanoh-story-comments-btn', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        var storyId = parseInt($(this).attr('data-story-id'), 10)
+            || parseInt($(this).closest('.itanoh-story-footer').attr('data-story-id'), 10)
+            || 0;
+        var canPost = String($(this).attr('data-can-post') || '0') === '1';
+        itanohOpenStoryCommentsModal(storyId, canPost);
+    });
+    $(document).on('click', '.itanoh-story-comment-reply', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!itanohStoryCommentIsOwner) { return; }
+        var parentId = parseInt($(this).attr('data-comment-id'), 10) || 0;
+        var name = String($(this).attr('data-name') || 'User');
+        if (!parentId) { return; }
+        itanohStoryCommentParentId = parentId;
+        $('#itanohStoryCommentReplyHint').removeClass('d-none').html(
+            'Replying to <b></b> <button type="button" class="itanoh-story-comment-reply-cancel">Cancel</button>'
+        );
+        $('#itanohStoryCommentReplyHint b').text(name);
+        $('#itanohStoryCommentInput').attr('placeholder', 'Reply to '+name+'...').val('@'+name+' ').trigger('focus');
+    });
+    $(document).on('click', '.itanoh-story-comment-reply-cancel', function (e) {
+        e.preventDefault();
+        itanohClearStoryCommentReplyTarget();
+        $('#itanohStoryCommentInput').val('');
+    });
+    $(document).on('click', '#itanohStoryCommentSend', function (e) {
+        e.preventDefault();
+        var $input = $('#itanohStoryCommentInput');
+        var text = $.trim($input.val() || '');
+        if (!text || !itanohStoryCommentId) { return; }
+        var parentId = parseInt(itanohStoryCommentParentId, 10) || 0;
+        if (parentId > 0 && !itanohStoryCommentIsOwner) { return; }
+        var $btn = $(this).prop('disabled', true);
+        var csrfName = $('.txt_csrfname').attr('name');
+        var csrfHash = $('.txt_csrfname').val();
+        $.ajax({
+            url: "<?php echo base_url(); ?>/post-story-comment",
+            type: 'post',
+            dataType: 'json',
+            data: { story_id: itanohStoryCommentId, parent_id: parentId, comment: text, [csrfName]: csrfHash },
+            success: function (res) {
+                if (res && res.ok && res.comment) {
+                    $input.val('');
+                    itanohClearStoryCommentReplyTarget();
+                    var $list = $('#itanohStoryCommentsList');
+                    $list.find('.itanoh-story-comments-empty').remove();
+                    var c = res.comment;
+                    if (parseInt(c.parent_id, 10) > 0) {
+                        var $parent = $list.find('.itanoh-story-comment-block[data-comment-id="'+c.parent_id+'"]').first();
+                        if ($parent.length) {
+                            var $wrap = $parent.children('.itanoh-story-comment-replies');
+                            if (!$wrap.length) {
+                                $wrap = $('<div class="itanoh-story-comment-replies"></div>').appendTo($parent);
+                            }
+                            $wrap.append(itanohStoryCommentRowHtml($.extend({}, c, { is_reply: 1 }), itanohStoryCommentIsOwner));
+                        }
+                    } else {
+                        $list.append(itanohStoryCommentRowHtml($.extend({}, c, { replies: [] }), itanohStoryCommentIsOwner));
+                    }
+                    if (window.toastr) {
+                        toastr.options.positionClass = 'toast-bottom-right';
+                        toastr.success('', parentId ? 'Reply added' : 'Comment added');
+                    }
+                } else if (window.toastr) {
+                    toastr.options.positionClass = 'toast-bottom-right';
+                    toastr.error('', 'Could not comment');
+                }
+            },
+            error: function () {
+                if (window.toastr) {
+                    toastr.options.positionClass = 'toast-bottom-right';
+                    toastr.error('', 'Could not comment');
+                }
+            },
+            complete: function () { $btn.prop('disabled', false); }
+        });
+    });
+    $(document).on('keydown', '#itanohStoryCommentInput', function (e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            $('#itanohStoryCommentSend').trigger('click');
+        }
+    });
+    $(document).on('click', '.itanoh-story-comment-del', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        var $btn = $(this);
+        var commentId = parseInt($btn.attr('data-comment-id'), 10) || 0;
+        var $row = $btn.closest('.itanoh-story-comment-row');
+        var $list = $('#itanohStoryCommentsList');
+        if (!commentId || $btn.data('busy')) { return; }
+        $btn.data('busy', 1).prop('disabled', true);
+        var csrfName = $('.txt_csrfname').attr('name');
+        var csrfHash = $('.txt_csrfname').val();
+        $.ajax({
+            url: "<?php echo base_url(); ?>/delete-story-comment",
+            type: 'post',
+            dataType: 'json',
+            data: { comment_id: commentId, [csrfName]: csrfHash },
+            success: function (res) {
+                if (res && res.ok) {
+                    var $block = $row.closest('.itanoh-story-comment-block');
+                    if ($block.hasClass('is-reply')) {
+                        $block.remove();
+                    } else {
+                        $block.remove();
+                    }
+                    if (!$list.find('.itanoh-story-comment-row').length) {
+                        $list.html('<p class="itanoh-story-comments-empty">No comments yet</p>');
+                    }
+                } else {
+                    $btn.data('busy', 0).prop('disabled', false);
+                }
+            },
+            error: function () {
+                $btn.data('busy', 0).prop('disabled', false);
+            }
+        });
+    });
+    $(document).on('click', '.itanoh-story-cmt-heart', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        var $btn = $(this);
+        var commentId = parseInt($btn.attr('data-comment-id'), 10) || 0;
+        if (!commentId || $btn.data('busy')) { return; }
+        var wasActive = $btn.hasClass('is-active');
+        var prevCount = parseInt($btn.find('.itanoh-story-cmt-like-count').text(), 10) || 0;
+        var nextActive = !wasActive;
+        var nextCount = Math.max(0, prevCount + (nextActive ? 1 : -1));
+        $btn.toggleClass('is-active', nextActive);
+        $btn.find('i.bi').attr('class', nextActive ? 'bi bi-heart-fill' : 'bi bi-heart');
+        $btn.find('.itanoh-story-cmt-like-count').remove();
+        if (nextCount > 0) {
+            $btn.append('<b class="itanoh-story-cmt-like-count">'+nextCount+'</b>');
+        }
+        $btn.data('busy', 1);
+        var csrfName = $('.txt_csrfname').attr('name');
+        var csrfHash = $('.txt_csrfname').val();
+        $.ajax({
+            url: "<?php echo base_url(); ?>/add-story-comment-reaction",
+            type: 'post',
+            dataType: 'json',
+            data: { comment_id: commentId, emoji: '❤️', [csrfName]: csrfHash },
+            success: function (res) {
+                if (!(res && res.ok)) {
+                    $btn.toggleClass('is-active', wasActive);
+                    $btn.find('i.bi').attr('class', wasActive ? 'bi bi-heart-fill' : 'bi bi-heart');
+                    $btn.find('.itanoh-story-cmt-like-count').remove();
+                    if (prevCount > 0) {
+                        $btn.append('<b class="itanoh-story-cmt-like-count">'+prevCount+'</b>');
+                    }
+                    return;
+                }
+                var liked = parseInt(res.loved, 10) === 1;
+                var likes = parseInt(res.likes, 10) || 0;
+                $btn.toggleClass('is-active', liked);
+                $btn.find('i.bi').attr('class', liked ? 'bi bi-heart-fill' : 'bi bi-heart');
+                $btn.find('.itanoh-story-cmt-like-count').remove();
+                if (likes > 0) {
+                    $btn.append('<b class="itanoh-story-cmt-like-count">'+likes+'</b>');
+                }
+            },
+            error: function () {
+                $btn.toggleClass('is-active', wasActive);
+                $btn.find('i.bi').attr('class', wasActive ? 'bi bi-heart-fill' : 'bi bi-heart');
+                $btn.find('.itanoh-story-cmt-like-count').remove();
+                if (prevCount > 0) {
+                    $btn.append('<b class="itanoh-story-cmt-like-count">'+prevCount+'</b>');
+                }
+            },
+            complete: function () { $btn.data('busy', 0); }
+        });
+    });
+    $(document).on('click', '.itanoh-story-reply-input, .itanoh-story-send-btn, .itanoh-story-share-btn, .itanoh-story-heart-btn, .itanoh-story-comments-btn', function (e) {
+        e.stopPropagation();
+    });
 </script>
+
+<div class="modal fade" id="itanohStoryCommentsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content itanoh-story-comments-modal">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title">Story comments</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body pt-2">
+                <div id="itanohStoryCommentsList" class="itanoh-story-comments-list scrollbar"></div>
+                <div id="itanohStoryCommentReplyHint" class="itanoh-story-comment-reply-hint d-none"></div>
+                <div id="itanohStoryCommentsCompose" class="itanoh-story-comments-compose">
+                    <button type="button" class="itanoh-story-cmt-emoji" id="itanohStoryCommentEmoji" title="Emoji" aria-label="Emoji">
+                        <i class="bi bi-emoji-smile"></i>
+                    </button>
+                    <input type="text" id="itanohStoryCommentInput" class="form-control" placeholder="Write a comment..." maxlength="500" autocomplete="off">
+                    <button type="button" class="btn btn-primary" id="itanohStoryCommentSend">Post</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="itanohStorySendModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-sm">
+        <div class="modal-content itanoh-story-send-modal">
+            <div class="modal-header border-0 pb-0">
+                <h5 class="modal-title">Send story</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body pt-2">
+                <input type="search" id="itanohStorySendSearch" class="form-control itanoh-story-send-search" placeholder="Search friends..." autocomplete="off">
+                <div id="itanohStorySendList" class="itanoh-story-send-list scrollbar"></div>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <button type="button" class="btn btn-primary w-100" id="itanohStorySendConfirm">Send</button>
+            </div>
+        </div>
+    </div>
+</div>
 
 <div class="col-lg-4 col-md-4 col-sm-6 col-12">
 

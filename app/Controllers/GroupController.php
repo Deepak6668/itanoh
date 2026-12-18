@@ -48,140 +48,165 @@ class GroupController extends BaseController
     public function group()
     {
         $session = session();
-        if(!$session->get('isLoggedIn'))
-        {
-           return redirect('login');
+        if (!$session->get('isLoggedIn')) {
+            return redirect('login');
         }
-        else
-        {
-            $SignupModel = model(SignupModel::class);
-            $db = db_connect();
-            $user_id = $this->session->id;
 
-            $data['detail'] = $SignupModel->where('user_id',$user_id)->first();
-            $post = "SELECT * FROM notification WHERE user_id='".$user_id."' AND read_msg=0";
-            $querypost = $db->query($post);
-            $count = $querypost->getNumRows();
-            if($count >= 1)
-            {
-                $data['read_msg'] = 1; //not read all
-            }
-            else
-            {
-                $data['read_msg'] = 0; //read all
-            }
-            /*notification*/
-            /*friend list*/
-            $data['friend_list'] = $this->friend_list();
-            /*friend list*/
-            $GroupModel = model(GroupModel::class);
-            
-            // $data['group'] = $GroupModel->Where('group_admin!=',$user_id)->paginate(4);
-            $data['group']= $db->table('groups')->limit(4)->Where('group_admin!=',$user_id)->get()->getResultArray();
-            /*echo "<pre>";
-            
-            print_r($data['group']);
-            print_r($data['group1']);
-            die();*/
-            foreach($data['group'] as $key => &$val)
-            {
-                $group_id = $val['group_id'];
-                $db = db_connect();
-                $sql = "SELECT * FROM `group_members` Where group_id='".$group_id."' AND status='1'";
-                $query = $db->query($sql);
-                $result = $query->getResult();
-                $count = count($result)+1;
-                $val['members_count'] = $count;
-            }
+        $SignupModel = model(SignupModel::class);
+        $db = db_connect();
+        $user_id = (int) $this->session->id;
 
-            /*---mygroup---*/
-            $data['mygroups'] = $this->mygroup($user_id);
-            /*---mygroup---*/
+        $data['detail'] = $SignupModel->where('user_id', $user_id)->first();
+        $data['read_msg'] = $db->table('notification')
+            ->where(['user_id' => $user_id, 'read_msg' => 0])
+            ->countAllResults() >= 1 ? 1 : 0;
+        $data['friend_list'] = $this->friend_list();
 
-            $requested = "SELECT * FROM `group_members` Where user_id='".$user_id."' AND status='2'";
-            $requestedquery1 = $db->query($requested);
-            $data['requested'] = $requestedquery1->getResult();
+        $requested = $db->query("SELECT group_id FROM group_members WHERE user_id='".$user_id."' AND status='2'")->getResult();
+        $data['requested'] = $requested;
+        $data['requested_ids'] = array_map(static function ($r) {
+            return (int) $r->group_id;
+        }, $requested ?: []);
 
-            $joined = "SELECT * FROM `group_members` Where user_id='".$user_id."' AND status='1'";
-            $joinedquery1 = $db->query($joined);
-            $data['joined'] = $joinedquery1->getResult();
-            if(!empty($data['joined']))
-            {
-                foreach($data['joined'] as $key => &$joingrp)
-                {
-                    $group_id = $joingrp->group_id;
-                    $sql5 = "SELECT * FROM `groups` Where `group_id`='".$group_id."'";
-                    $query5 = $db->query($sql5);
-                    $result5 = $query5->getRow();
-                    $joingrp->group = $result5;
-
-                    $sql9 = "SELECT * FROM `group_members` Where `group_id`='".$group_id."' AND status='1'";
-                    $query9 = $db->query($sql9);
-                    $result9 = $query9->getResult();
-                    $count9 = count($result9)+1;
-                    $joingrp->members_count = $count9;
-                }
-            }
-            
-            return view('group',$data);
+        $mine = $this->itanohGroupsQuery($user_id, 'mine', 0, 11);
+        $data['mygroups_more'] = count($mine) > 10 ? 1 : 0;
+        if ($data['mygroups_more']) {
+            array_pop($mine);
         }
+        $data['mygroups'] = $mine;
+
+        $joined = $this->itanohGroupsQuery($user_id, 'joined', 0, 11);
+        $data['joined_more'] = count($joined) > 10 ? 1 : 0;
+        if ($data['joined_more']) {
+            array_pop($joined);
+        }
+        $data['joined'] = $joined;
+
+        $suggest = $this->itanohGroupsQuery($user_id, 'suggest', 0, 11);
+        $data['suggest_more'] = count($suggest) > 10 ? 1 : 0;
+        if ($data['suggest_more']) {
+            array_pop($suggest);
+        }
+        $data['group'] = $suggest;
+        $data['page_url'] = 'group';
+
+        return view('group', $data);
     }
 
     public function mygroup($user_id)
     {
-        $db = db_connect();
-        $GroupModel = model(GroupModel::class);
-        // $mygroups = $GroupModel->Where('group_admin',$user_id)->findall();
-        $mygroups= $db->table('groups')->Where('group_admin',$user_id)->get()->getResultArray();
-        foreach($mygroups as $key1 => &$val1)
-        {
-            $group_id1 = $val1['group_id'];
-            
-            $sql1 = "SELECT * FROM `group_members` Where `group_id`='".$group_id1."' AND status='1'";
-            $query1 = $db->query($sql1);
-            $result1 = $query1->getResult();
-            $count1 = count($result1)+1;
-            $val1['members_count'] = $count1;
-        }
-        return $mygroups;
+        return $this->itanohGroupsQuery((int) $user_id, 'mine', 0, 500);
     }
 
     public function load_more_group()
     {
         $session = session();
-        $limit = 4; 
-        $page = $limit * $this->request->getVar('page');
-        $db = db_connect();
-        $data['group'] = $this->fetchData($limit,$page);
-        foreach($data['group'] as $group)
-        {
-            $group_id = $group->group_id;
-            $sql = "SELECT * FROM `group_members` Where `group_id`='".$group_id."' AND status='1'";
-            $query = $db->query($sql);
-            $result = $query->getResult();
-            $count = count($result)+1;
-            $group->members_count = $count;
+        if (!$session->get('isLoggedIn')) {
+            return $this->response->setStatusCode(401)->setBody('');
         }
-        if($session->get('isLoggedIn'))
-        {
-            $user_id = $this->session->id;
-
-            $requested = "SELECT * FROM `group_members` Where user_id='".$user_id."' AND status='2'";
-            $requestedquery1 = $db->query($requested);
-            $data['requested'] = $requestedquery1->getResult();
+        $user_id = (int) $this->session->id;
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
         }
-        
 
-        return view('load_more_group', $data);
+        $type = $this->request->getGet('type') ?: 'suggest';
+        if (!in_array($type, ['suggest', 'mine', 'joined'], true)) {
+            $type = 'suggest';
+        }
+        $page = max(0, (int) ($this->request->getGet('page') ?? 0));
+        $limit = 10;
+        $offset = $page * $limit;
+        $rows = $this->itanohGroupsQuery($user_id, $type, $offset, $limit + 1);
+        $more = count($rows) > $limit;
+        if ($more) {
+            array_pop($rows);
+        }
+
+        $requested = db_connect()->query("SELECT group_id FROM group_members WHERE user_id='".$user_id."' AND status='2'")->getResult();
+        $requestedIds = array_map(static function ($r) {
+            return (int) $r->group_id;
+        }, $requested ?: []);
+
+        return view('group_cards', [
+            'rows' => $rows,
+            'type' => $type,
+            'more' => $more ? 1 : 0,
+            'next' => $page + 1,
+            'ajax' => 1,
+            'requestedIds' => $requestedIds,
+        ]);
     }
 
-    function fetchData($limit, $offset = ''){
-        $session = session();
-        $user_id = $this->session->id;
+    private function itanohGroupsQuery(int $user_id, string $type, int $offset, int $limit): array
+    {
         $db = db_connect();
-        $GroupModel = model(GroupModel::class);
-        $dbQuery = $GroupModel->Where('group_admin!=',$user_id)->limit($limit,$offset)->get();
-        return $dbQuery->getResult();
+        $limit = max(1, (int) $limit);
+        $offset = max(0, (int) $offset);
+
+        if ($type === 'mine') {
+            $rows = $db->table('groups')
+                ->where('group_admin', $user_id)
+                ->orderBy('group_id', 'DESC')
+                ->limit($limit, $offset)
+                ->get()
+                ->getResultArray();
+            foreach ($rows as &$val) {
+                $val['members_count'] = $this->itanohGroupMembersCount((int) $val['group_id']);
+            }
+            unset($val);
+            return $rows;
+        }
+
+        if ($type === 'joined') {
+            $sql = "SELECT g.*, gm.group_id AS member_group_id
+                FROM group_members gm
+                INNER JOIN `groups` g ON g.group_id = gm.group_id
+                WHERE gm.user_id = ".$user_id."
+                AND gm.status = '1'
+                AND g.group_admin != ".$user_id."
+                ORDER BY gm.member_id DESC
+                LIMIT ".$limit." OFFSET ".$offset;
+            $rows = $db->query($sql)->getResult();
+            $out = [];
+            foreach ($rows as $row) {
+                $row->group = $row;
+                $row->members_count = $this->itanohGroupMembersCount((int) $row->group_id);
+                $out[] = $row;
+            }
+            return $out;
+        }
+
+        // suggest
+        $sql = "SELECT g.*
+            FROM `groups` g
+            WHERE g.group_admin != ".$user_id."
+            AND g.group_id NOT IN (
+                SELECT gm.group_id FROM group_members gm
+                WHERE gm.user_id = ".$user_id." AND gm.status IN ('1','2')
+            )
+            ORDER BY g.group_id DESC
+            LIMIT ".$limit." OFFSET ".$offset;
+        $rows = $db->query($sql)->getResultArray();
+        foreach ($rows as &$val) {
+            $val['members_count'] = $this->itanohGroupMembersCount((int) $val['group_id']);
+        }
+        unset($val);
+        return $rows;
+    }
+
+    private function itanohGroupMembersCount(int $groupId): int
+    {
+        $db = db_connect();
+        $count = $db->table('group_members')
+            ->where(['group_id' => $groupId, 'status' => '1'])
+            ->countAllResults();
+        return $count + 1;
+    }
+
+    function fetchData($limit, $offset = '')
+    {
+        $user_id = (int) $this->session->id;
+        return $this->itanohGroupsQuery($user_id, 'suggest', (int) $offset, (int) $limit);
     }
 
     public function load_more_group_post()
@@ -541,7 +566,7 @@ class GroupController extends BaseController
             }
             $user_id = $this->session->id;
             
-            $group_sql = "SELECT * FROM `groups` INNER JOIN users ON groups.group_admin=users.user_id WHERE group_id ='".$id."'";
+            $group_sql = "SELECT * FROM `groups` INNER JOIN users ON `groups`.group_admin=users.user_id WHERE group_id ='".$id."'";
             $group_query = $db->query($group_sql);
             $data['group'] = $group_query->getRow();
             if(empty($data['group']))
@@ -974,7 +999,7 @@ class GroupController extends BaseController
     {
         extract($_GET);
         $db = db_connect();
-        $sql = "SELECT * FROM `groups` INNER JOIN users ON users.user_id=groups.group_admin Where groups.group_id='".$group_id."'";
+        $sql = "SELECT * FROM `groups` INNER JOIN users ON users.user_id=`groups`.group_admin Where `groups`.group_id='".$group_id."'";
         $query = $db->query($sql);
         $data['row'] = $query->getRow();
 

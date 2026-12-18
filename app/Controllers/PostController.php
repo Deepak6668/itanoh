@@ -187,7 +187,6 @@ class PostController extends BaseController
     
     public function add_post()
     {
-        date_default_timezone_set('Canada/Central');
         extract($_FILES);
         extract($_POST);
         $session = session();
@@ -200,7 +199,9 @@ class PostController extends BaseController
         }
         $PostModel = model(PostModel::class);
         $db = db_connect();
+        itanoh_ensure_account_privacy_column($db);
         $user_id = $this->session->id;
+        $date = itanoh_now_datetime();
         $sqluser = "SELECT * FROM users Where user_id='".$user_id."'";
         $queryuser = $db->query($sqluser);
         $result = $queryuser->getRow();
@@ -270,21 +271,18 @@ class PostController extends BaseController
 
             $typography = \Config\Services::typography();
             $content = $typography->autoTypography($post_content);
-            $date = date('Y-m-d H:i:s');
             
             if($imag_con == 'image content')
             {
                 $post_imgpath1 = rtrim($post_imgpath, ',');
-                
-                
-                $sql = "INSERT INTO `posts`(`user_id`,`post_img`,`post_content`) VALUES ('".$user_id."','". $post_imgpath1."','".$content."')";
+                $sql = "INSERT INTO `posts`(`user_id`,`post_img`,`post_content`,`post_added`) VALUES ('".$user_id."','". $post_imgpath1."','".$content."','".$date."')";
 
             }
             elseif(isset($group_id))
             {
-                if(isset($vimeo_res))
+                if(isset($vimeo_res) && !empty($vimeo_res))
                 {
-                    $sql = "INSERT INTO `posts`(`user_id`,`post_img`,`post_content`,`post_type`,`group_id`,`video_id`) VALUES ('".$user_id."','". $post_imgpath1."','".$content."','groups','". $group_id."','".$vimeo_res."')";
+                    $sql = "INSERT INTO `posts`(`user_id`,`post_img`,`post_content`,`post_type`,`group_id`,`video_id`,`post_added`) VALUES ('".$user_id."','". $post_imgpath1."','".$content."','groups','". $group_id."','".$vimeo_res."','".$date."')";
                 }
                 else
                 {
@@ -293,10 +291,9 @@ class PostController extends BaseController
             }
             else
             {
-                if(isset($vimeo_res))
+                if(isset($vimeo_res) && !empty($vimeo_res))
                 {
-                    $sql = "INSERT INTO `posts`(`user_id`,`post_img`,`post_content`,`video_id`) VALUES ('".$user_id."','". $post_imgpath1."','".$content."','".$vimeo_res."')";
-                    //echo $sql; die;
+                    $sql = "INSERT INTO `posts`(`user_id`,`post_img`,`post_content`,`video_id`,`post_added`) VALUES ('".$user_id."','". $post_imgpath1."','".$content."','".$vimeo_res."','".$date."')";
                 }
                 else
                 {
@@ -380,11 +377,11 @@ class PostController extends BaseController
             $content = str_replace($post_content,$newStr, $content1);
             if(isset($group_id))
             {
-                $sql = "INSERT INTO `posts`(`user_id`,`post_content`,`post_type`,`group_id`) VALUES ('".$user_id."','".$content."','groups','".$group_id."')";
+                $sql = "INSERT INTO `posts`(`user_id`,`post_content`,`post_type`,`group_id`,`post_added`) VALUES ('".$user_id."','".$content."','groups','".$group_id."','".$date."')";
             }
             else
             {
-                $sql = "INSERT INTO `posts`(`user_id`,`post_content`) VALUES ('".$user_id."','".$content."')";
+                $sql = "INSERT INTO `posts`(`user_id`,`post_content`,`post_added`) VALUES ('".$user_id."','".$content."','".$date."')";
             }
             $queryPost = $db->query($sql);
             $last_post_id = $db->insertID();
@@ -477,28 +474,28 @@ class PostController extends BaseController
             
             if($imag_con == 'image content')
             {
-                $sql = "INSERT INTO `posts`(`user_id`,`post_img`) VALUES ('".$user_id."','". $post_imgpath1."')";
+                $sql = "INSERT INTO `posts`(`user_id`,`post_img`,`post_added`) VALUES ('".$user_id."','". $post_imgpath1."','".$date."')";
             }
             elseif(isset($group_id))
             {
                 if(isset($vimeo_res))
                 {
-                    $sql = "INSERT INTO `posts`(`user_id`,`post_img`,`post_content`,`post_type`,`group_id`,`video_id`) VALUES ('".$user_id."','". $post_imgpath1."','','groups','". $group_id."','".$vimeo_res."')";
+                    $sql = "INSERT INTO `posts`(`user_id`,`post_img`,`post_content`,`post_type`,`group_id`,`video_id`,`post_added`) VALUES ('".$user_id."','". $post_imgpath1."','','groups','". $group_id."','".$vimeo_res."','".$date."')";
                 }
                 else
                 {
-                    $sql = "INSERT INTO `posts`(`user_id`,`post_img`,`post_content`,`post_type`,`group_id`) VALUES ('".$user_id."','". $post_imgpath1."','','groups','". $group_id."')";
+                    $sql = "INSERT INTO `posts`(`user_id`,`post_img`,`post_content`,`post_type`,`group_id`,`post_added`) VALUES ('".$user_id."','". $post_imgpath1."','','groups','". $group_id."','".$date."')";
                 }
             }
             else
             {
                 if(isset($vimeo_res))
                 {
-                    $sql = "INSERT INTO `posts`(`user_id`,`post_img`,`post_content`,`video_id`) VALUES ('".$user_id."','". $post_imgpath1."','','".$vimeo_res."')";
+                    $sql = "INSERT INTO `posts`(`user_id`,`post_img`,`post_content`,`video_id`,`post_added`) VALUES ('".$user_id."','". $post_imgpath1."','','".$vimeo_res."','".$date."')";
                 }
                 else
                 {
-                    $sql = "INSERT INTO `posts`(`user_id`,`post_img`,`post_content`) VALUES ('".$user_id."','". $post_imgpath1."','')";
+                    $sql = "INSERT INTO `posts`(`user_id`,`post_img`,`post_content`,`post_added`) VALUES ('".$user_id."','". $post_imgpath1."','','".$date."')";
                 }
                 
             }
@@ -558,7 +555,7 @@ class PostController extends BaseController
         }
         /*move video on vimeo in folder*/
 
-        $post = "SELECT name,post_id,posts.user_id,post_img,post_content,post_added,profile_pic,username,video_id FROM posts INNER JOIN users ON posts.user_id=users.user_id AND post_id='".$last_post_id."' ORDER BY post_id DESC";
+        $post = "SELECT name,post_id,posts.user_id,post_img,post_content,post_added,profile_pic,username,video_id,users.account_privacy FROM posts INNER JOIN users ON posts.user_id=users.user_id AND post_id='".$last_post_id."' ORDER BY post_id DESC";
 
         $queryPost = $db->query($post);
         $result = $queryPost->getResult();
@@ -569,63 +566,14 @@ class PostController extends BaseController
             $img1 = '';
             $ex = array();
             $coun = '';
-            $date = '';
             $time = '';
             $date_show = '';
             $i = 0;
             $extension = '';
             foreach($result as $val)
             {
-                $s = $val->post_added;
-                $time=strtotime($s);
-                $SECOND = 1;
-                $MINUTE = 60 * $SECOND;
-                $HOUR = 60 * $MINUTE;
-                $DAY = 24 * $HOUR;
-                $MONTH = 30 * $DAY;
-                $before = time() - $time;
-                if ($before <=0 && $before == 0)
-                {
-                    $date_show = $SECOND . " sec ago";
-                }  
-                if ($before > 0 && $before <=1 * $MINUTE)
-                {
-                    $date_show = $before . " sec ago";
-                }
-                if ($before > 1 && $before <= 2 * $MINUTE)
-                {
-                    $date_show = "1 min ago";
-                }
-                if ($before > 2 && $before < 45 * $MINUTE)
-                {
-                    $date_show = floor($before / 60) . " min ago";
-                }
-                if ($before > 45 * $MINUTE && $before < 90 * $MINUTE)
-                {
-                    $date_show = "1 hour ago";
-                }
-                if ($before > 90 * $MINUTE && $before < 24 * $HOUR)
-                {
-                    $date_show = floor($before / 60 / 60). " hour";
-                }
-                if ($before > 24 * $HOUR && $before < 48 * $HOUR)
-                {
-                    $date_show = "1 day ago";
-                }
-                if ($before > 48 * $HOUR && $before < 30 * $DAY)
-                {
-                    $date_show = floor($before / 60 / 60 / 24) . " day ago";
-                }
-                if ($before > 30 * $DAY && $before < 12 * $MONTH)
-                {
-                    $months = floor($before / 60 / 60 / 24 / 30);
-                    $date_show = $months <= 1 ? "1 month" : $months . " month ago";
-                }
-                elseif($before > 12 * $MONTH)
-                {
-                    $years = floor  ($before / 60 / 60 / 24 / 30 / 12);
-                    $date_show = $years <= 1 ? "1 year ago" : $years." years ago";
-                }
+                $date_show = itanoh_time_ago($val->post_added);
+                $privacyBadge = itanoh_privacy_badge_html($val->account_privacy ?? 'public');
                 
 
                 if($val->profile_pic == null)
@@ -773,7 +721,10 @@ class PostController extends BaseController
                 }
                 else
                 {
-                    $p_content = htmlspecialchars_decode($val->post_content);
+                    $p_content = htmlspecialchars_decode((string) $val->post_content);
+                }
+                if (!isset($p_content)) {
+                    $p_content = htmlspecialchars_decode((string) ($val->post_content ?? ''));
                 }
 
                 if($val->profile_pic == '')
@@ -785,17 +736,17 @@ class PostController extends BaseController
                     $userProfile = '<img src="'.base_url().'/'.$val->profile_pic.'" alt="" class="img-fluid">';
                 }
 
-                $html_to_append .= '<div class="new-post posts-box">
+                $html_to_append .= '<div class="col-12 new-post posts-box itanoh-new-post">
                                 <div class="post-header">
                                     <div class="d-flex profile">
                                         <div class="me-3">
                                             <div class="img1">
-                                                <img src="'.$img.'" alt="" class="img-fluid">
+                                                <a href="'.base_url().'/profile"><img src="'.$img.'" alt="" class="img-fluid"></a>
                                             </div>
                                         </div>
                                         <div class="w-100">
-                                            <h5 class="mb-1 fs-6">'.ucwords(strtolower($val->name)).'</h5>
-                                            <p class="text-muted fs-12 mb-0 itanoh-post-meta">'.$date_show.' <span class="itanoh-public"><i class="bi bi-globe"></i> Public</span></p>
+                                            <h5 class="mb-1 fs-6"><a href="'.base_url().'/profile">'.ucwords(strtolower($val->name)).'</a></h5>
+                                            <p class="text-muted fs-12 mb-0 itanoh-post-meta">'.$date_show.' '.$privacyBadge.'</p>
                                         </div>
                                         <div class="me-3">
                                             <div class="dropdown dropdown1">
@@ -812,35 +763,15 @@ class PostController extends BaseController
                                         </div>
                                     </div>
                                 </div>
-                                <div class="post-txt">
-                                    <p class="text-muted"></p>
-                                    '.$p_content.'</div>'.$img1.'
-                                <div class="itanoh-post-foot">
-                                    <div class="itanoh-post-stats">
-                                        <span class="itanoh-reacts">
-                                            <i class="bi bi-hand-thumbs-up-fill itanoh-r-like"></i>
-                                            <i class="bi bi-heart-fill itanoh-r-love"></i>
-                                            <i class="bi bi-emoji-smile-fill itanoh-r-wow"></i>
-                                            <span id="text_black'.$val->post_id.'">0</span>
-                                        </span>
-                                        <button type="button" class="itanoh-stat-comments showCommBox" id="showCommBox'.$val->post_id.'count">
-                                            <span id="text_comment'.$val->post_id.'">0</span> Comments
-                                        </button>
-                                    </div>
-                                    <div class="itanoh-post-actions">
-                                        <button class="itanoh-action like_clic" id="like_id'.$val->post_id.'" value="'.$val->post_id.'" type="group">
-                                            <i class="bi bi-heart"></i> Like
-                                        </button>
-                                        <button type="button" class="itanoh-action showCommBox" id="showCommBox'.$val->post_id.'">
-                                            <i class="bi bi-chat"></i> Comment
-                                        </button>
-                                        <button type="button" class="itanoh-action">
-                                            <i class="bi bi-send"></i> Share
-                                        </button>
-                                    </div>
-                                    <div id="show_comm_box'.$val->post_id.'"></div>
-                                    <div id="show_comm'.$val->post_id.'" class="d-none"></div>
-                                </div>
+                                <div class="post-txt">'.($p_content !== '' ? $p_content : '').'</div>'.$img1.'
+                                '.view('partials/post_react_foot', [
+                                    'post_id' => (int) $val->post_id,
+                                    'like_count' => 0,
+                                    'liked' => 'no',
+                                    'my_react' => '',
+                                    'react_top' => [],
+                                    'comment_count' => 0,
+                                ]).'
                             </div>';
             }
 
@@ -906,22 +837,7 @@ class PostController extends BaseController
             $post->comment_count = $count;
             $post->comments = $result;
 
-            $sql1 = "SELECT * FROM post_like WHERE post_id='".$post_id."' AND val='1'";
-            $query1 = $db->query($sql1);
-            $result1 = $query1->getResult();
-            $likecount = count($result1);
-            $post->like_count = $likecount;
-
-            $sql2 = "SELECT * FROM post_like WHERE post_id='".$post_id."' AND user_id='".$user_id."'";
-            $query2 = $db->query($sql2);
-            $result2 = $query2->getRow();
-            if(!empty($result2))
-            {
-                $post->liked = 'yes';
-            }
-            else{
-                $post->liked = 'no';  
-            }
+            $this->attachPostReactionMeta($db, $post, (int) $user_id);
 
             $post->editor = 'no';
             $post->admin = 'no';
@@ -1024,22 +940,7 @@ class PostController extends BaseController
                 $post->comment_count = $count;
                 $post->comments = $result;
     
-                $sql1 = "SELECT * FROM post_like WHERE post_id='".$post_id."' AND val='1'";
-                $query1 = $db->query($sql1);
-                $result1 = $query1->getResult();
-                $likecount = count($result1);
-                $post->like_count = $likecount;
-    
-                $sql2 = "SELECT * FROM post_like WHERE post_id='".$post_id."' AND user_id='".$user_id."'";
-                $query2 = $db->query($sql2);
-                $result2 = $query2->getRow();
-                if(!empty($result2))
-                {
-                    $post->liked = 'yes';
-                }
-                else{
-                    $post->liked = 'no';  
-                }
+                $this->attachPostReactionMeta($db, $post, (int) $user_id);
     
                 $post->editor = 'no';
                 $post->admin = 'no';
@@ -1077,7 +978,7 @@ class PostController extends BaseController
     {
         $user_id = $user_id;
         $db = db_connect();
-        $post = "SELECT posts.video_id as v_id,posts.post_id as p_id,posts.event_id as e_id,posts.group_id as g_id ,users.user_id as u_id ,posts.post_content as p_content ,posts.post_added as p_added,users.name as u_name,users.username as u_username,users.profile_pic as u_profile,post_like.val as l_val,posts.post_img as p_img,post_like.user_id as like_user_id,post_like.post_id as like_post_id,posts.user_id as p_u_id,SUM(post_like.val) as count_l_id FROM posts INNER JOIN users ON posts.user_id=users.user_id LEFT JOIN post_like ON posts.post_id=post_like.post_id WHERE posts.user_id=$user_id GROUP BY posts.post_id ORDER BY posts.post_id DESC LIMIT $limit OFFSET $offset";
+        $post = "SELECT posts.video_id as v_id,posts.post_id as p_id,posts.event_id as e_id,posts.group_id as g_id ,users.user_id as u_id ,posts.post_content as p_content ,posts.post_added as p_added,users.name as u_name,users.username as u_username,users.profile_pic as u_profile,users.account_privacy as u_privacy,post_like.val as l_val,posts.post_img as p_img,post_like.user_id as like_user_id,post_like.post_id as like_post_id,posts.user_id as p_u_id,SUM(post_like.val) as count_l_id FROM posts INNER JOIN users ON posts.user_id=users.user_id LEFT JOIN post_like ON posts.post_id=post_like.post_id WHERE posts.user_id=$user_id GROUP BY posts.post_id ORDER BY posts.post_id DESC LIMIT $limit OFFSET $offset";
         $frndquery1 = $db->query($post);
         return $frndquery1->getResult();
     
@@ -1085,32 +986,108 @@ class PostController extends BaseController
 
     function fetchpostData($limit, $offset = ''){
         $session = session();
-        $user_id = $this->session->id;
+        $user_id = (int) $this->session->id;
         $db = db_connect();
+        itanoh_ensure_account_privacy_column($db);
 
+        // Own + friends + public accounts (private non-friends excluded)
+        $visible = itanoh_visible_user_sql($user_id, 'users');
+        $limit = (int) $limit;
+        $offset = (int) $offset;
+        $post = "SELECT posts.video_id as v_id,posts.post_id as p_id,posts.event_id as e_id,posts.group_id as g_id ,users.user_id as u_id ,posts.post_content as p_content ,posts.post_added as p_added,users.name as u_name,users.username as u_username,users.profile_pic u_profile,users.account_privacy as u_privacy,post_like.val as l_val,posts.post_img as p_img,post_like.user_id as like_user_id,post_like.post_id as like_post_id,posts.user_id as p_u_id,SUM(post_like.val) as count_l_id
+            FROM posts
+            INNER JOIN users ON posts.user_id=users.user_id
+            LEFT JOIN post_like ON posts.post_id=post_like.post_id
+            WHERE users.account_status='1'
+              AND ".$visible."
+            GROUP BY posts.post_id
+            ORDER BY posts.post_id DESC
+            LIMIT ".$limit." OFFSET ".$offset;
+        $frndquery1 = $db->query($post);
+        return $frndquery1 ? $frndquery1->getResult() : [];
+    }
 
-        $frd_list = "SELECT * FROM users INNER JOIN friend_request ON users.user_id=friend_request.request_by OR users.user_id=friend_request.request_to Where friend_request.request_status='1' AND (friend_request.request_to='".$user_id."' OR friend_request.request_by='".$user_id."') GROUP BY user_id";
-        $frndquery = $db->query($frd_list);
-        if(!empty($frndquery))
-        {
-            $resultfrnd = $frndquery->getResult();
-            $ids = array();
-            $idsImplode = '';
-            $commquery = array();
-            foreach($resultfrnd as $post_list)
-            {
-                $ids[] = $post_list->user_id;
+    private function allowedPostReacts(): array
+    {
+        return ['like', 'love', 'haha', 'wow', 'sad', 'angry'];
+    }
+
+    private function normalizePostReact($val): string
+    {
+        $v = trim((string) $val);
+        if ($v === '1') {
+            return 'like';
+        }
+        if ($v === '0' || $v === '') {
+            return '';
+        }
+        return in_array($v, $this->allowedPostReacts(), true) ? $v : '';
+    }
+
+    private function postReactMeta(string $react): array
+    {
+        $map = [
+            'like'  => ['icon' => 'bi-hand-thumbs-up-fill', 'class' => 'itanoh-r-like',  'label' => 'Like',  'emoji' => '👍'],
+            'love'  => ['icon' => 'bi-heart-fill',          'class' => 'itanoh-r-love',  'label' => 'Love',  'emoji' => '❤️'],
+            'haha'  => ['icon' => 'bi-emoji-laughing-fill', 'class' => 'itanoh-r-haha',  'label' => 'Haha',  'emoji' => '😆'],
+            'wow'   => ['icon' => 'bi-emoji-surprise-fill','class' => 'itanoh-r-wow',   'label' => 'Wow',   'emoji' => '😮'],
+            'sad'   => ['icon' => 'bi-emoji-frown-fill',   'class' => 'itanoh-r-sad',   'label' => 'Sad',   'emoji' => '😢'],
+            'angry' => ['icon' => 'bi-emoji-angry-fill',   'class' => 'itanoh-r-angry', 'label' => 'Angry', 'emoji' => '😡'],
+        ];
+        return $map[$react] ?? $map['like'];
+    }
+
+    private function getPostReactionSummary($db, int $postId): array
+    {
+        $rows = $db->query(
+            "SELECT val, COUNT(*) AS cnt FROM post_like WHERE post_id=".$postId." AND val IS NOT NULL AND val <> '' AND val <> '0' GROUP BY val"
+        )->getResult();
+        $counts = [];
+        foreach ($rows as $row) {
+            $key = $this->normalizePostReact($row->val);
+            if ($key === '') {
+                continue;
             }
+            $counts[$key] = ($counts[$key] ?? 0) + (int) $row->cnt;
         }
+        arsort($counts);
+        $total = array_sum($counts);
+        $top = array_slice(array_keys($counts), 0, 3);
+        return ['counts' => $counts, 'total' => $total, 'top' => $top];
+    }
 
-        if(!empty($ids))
-        {
-            $idsImplode = implode(',',$ids);
-            $post = "SELECT posts.video_id as v_id,posts.post_id as p_id,posts.event_id as e_id,posts.group_id as g_id ,users.user_id as u_id ,posts.post_content as p_content ,posts.post_added as p_added,users.name as u_name,users.username as u_username,users.profile_pic u_profile,post_like.val as l_val,posts.post_img as p_img,post_like.user_id as like_user_id,post_like.post_id as like_post_id,posts.user_id as p_u_id,SUM(post_like.val) as count_l_id FROM posts INNER JOIN users ON posts.user_id=users.user_id LEFT JOIN post_like ON posts.post_id=post_like.post_id WHERE posts.user_id IN ({$idsImplode}) GROUP BY posts.post_id ORDER BY posts.post_id DESC LIMIT $limit OFFSET $offset";
-           
-            $frndquery1 = $db->query($post);
-            return $frndquery1->getResult();
+    private function attachPostReactionMeta($db, $post, int $userId): void
+    {
+        $postId = (int) ($post->p_id ?? $post->post_id ?? 0);
+        if ($postId < 1) {
+            $post->like_count = 0;
+            $post->liked = 'no';
+            $post->my_react = '';
+            $post->react_top = [];
+            return;
         }
+        $summary = $this->getPostReactionSummary($db, $postId);
+        $post->like_count = (int) $summary['total'];
+        $post->react_top = $summary['top'];
+        $post->react_counts = $summary['counts'];
+
+        $mine = $db->query(
+            "SELECT val FROM post_like WHERE post_id=".$postId." AND user_id=".$userId." LIMIT 1"
+        )->getRow();
+        $myReact = !empty($mine) ? $this->normalizePostReact($mine->val) : '';
+        $post->my_react = $myReact;
+        $post->liked = $myReact !== '' ? 'yes' : 'no';
+    }
+
+    private function notifyPostLiked($db, int $senderId, int $postId): void
+    {
+        $post = $db->query("SELECT user_id FROM posts WHERE post_id=".$postId." LIMIT 1")->getRow();
+        if (empty($post) || (int) $post->user_id === $senderId) {
+            return;
+        }
+        $db->query(
+            "INSERT INTO `notification`(`sender_id`,`user_id`,`type_of_notification`,`flash`) VALUES ('".$senderId."','".(int) $post->user_id."','Liked','1')"
+        );
     }
 
     public function add_like()
@@ -1120,68 +1097,194 @@ class PostController extends BaseController
         {
            return view('login');
         }
-        $PostModel = model(PostModel::class);
         $db = db_connect();
-        $user_id = $this->session->id;
-        extract($_POST);
-        $like_id = $like_val;
-        $sqlCheck = "SELECT * FROM post_like WHERE post_id='".$like_id."' AND user_id='".$user_id."'";
-        $query = $db->query($sqlCheck);
-        $count = $query->getNumRows();
-        if($count == 1)
-        {
-            $resultlike = $query->getResult();
-            foreach($resultlike as $like)
-            {
-                if($like->val == 1)
-                {
-                    $sql ="UPDATE post_like SET val = '0' WHERE post_id='".$like_id."' AND user_id='". $user_id."'";
-                    $queryLike = $db->query($sql);
-                    if(!empty($queryLike))
-                    {
-                        $sql = "SELECT * FROM posts WHERE post_id='".$like_id."'";
-                        $query = $db->query($sql);
-                        $result = $query->getResult();
-                        echo "0"; die;
-                    }
+        $user_id = (int) $this->session->id;
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+
+        $like_id = (int) ($this->request->getPost('like_val') ?? ($_POST['like_val'] ?? 0));
+        $reactIn = trim((string) ($this->request->getPost('react') ?? ''));
+        $wantJson = $reactIn !== '' || (string) ($this->request->getPost('format') ?? '') === 'json';
+
+        if ($like_id < 1) {
+            if ($wantJson) {
+                return $this->response->setJSON(['ok' => 0, 'error' => 'invalid']);
+            }
+            echo "00"; die;
+        }
+
+        $sqlCheck = "SELECT * FROM post_like WHERE post_id='".$like_id."' AND user_id='".$user_id."' LIMIT 1";
+        $existing = $db->query($sqlCheck)->getRow();
+        $current = !empty($existing) ? $this->normalizePostReact($existing->val) : '';
+
+        // Facebook-style reactions (JSON)
+        if ($wantJson) {
+            $target = $this->normalizePostReact($reactIn === '1' ? 'like' : $reactIn);
+            // Empty react from button click when already reacted → remove; when none → like
+            if ($reactIn === '' || $reactIn === 'toggle') {
+                $target = ($current !== '') ? '' : 'like';
+            }
+
+            $mine = '';
+            if ($target === '') {
+                if (!empty($existing)) {
+                    $db->query("UPDATE post_like SET val='0' WHERE post_id='".$like_id."' AND user_id='".$user_id."'");
                 }
-                elseif($like->val == 0)
-                {
-                    $sql ="UPDATE post_like SET val = '1' WHERE post_id='".$like_id."' AND user_id='". $user_id."'";
-                    $queryLike = $db->query($sql);
-                    if(!empty($queryLike))
-                    {
-                        $sql = "SELECT * FROM posts WHERE post_id='".$like_id."'";
-                        $query = $db->query($sql);
-                        $result = $query->getRow();
-                        $sql = "INSERT INTO `notification`(`sender_id`,`user_id`,`type_of_notification`,`flash`) VALUES ('".$user_id."','".$result->user_id."','Liked','1')";
-                        $queryPost = $db->query($sql);
-                        echo "1"; die;
-                    }
+                $mine = '';
+            } elseif ($target === $current) {
+                $db->query("UPDATE post_like SET val='0' WHERE post_id='".$like_id."' AND user_id='".$user_id."'");
+                $mine = '';
+            } elseif (!empty($existing)) {
+                $db->query("UPDATE post_like SET val=".$db->escape($target)." WHERE post_id='".$like_id."' AND user_id='".$user_id."'");
+                $mine = $target;
+                if ($current === '') {
+                    $this->notifyPostLiked($db, $user_id, $like_id);
                 }
+            } else {
+                $db->query("INSERT INTO `post_like`(`post_id`,`user_id`,`val`) VALUES ('".$like_id."','".$user_id."',".$db->escape($target).")");
+                $mine = $target;
+                $this->notifyPostLiked($db, $user_id, $like_id);
+            }
+
+            $summary = $this->getPostReactionSummary($db, $like_id);
+            return $this->response->setJSON([
+                'ok' => 1,
+                'post_id' => $like_id,
+                'mine' => $mine,
+                'count' => (int) $summary['total'],
+                'top' => $summary['top'],
+                'counts' => $summary['counts'],
+            ]);
+        }
+
+        // Legacy toggle (videos / old UI) — keeps 0/1 response
+        if (!empty($existing)) {
+            if ($current !== '') {
+                $db->query("UPDATE post_like SET val='0' WHERE post_id='".$like_id."' AND user_id='".$user_id."'");
+                echo "0"; die;
+            }
+            $db->query("UPDATE post_like SET val='1' WHERE post_id='".$like_id."' AND user_id='".$user_id."'");
+            $this->notifyPostLiked($db, $user_id, $like_id);
+            echo "1"; die;
+        }
+
+        $db->query("INSERT INTO `post_like`(`post_id`,`user_id`,`val`) VALUES ('".$like_id."','".$user_id."','1')");
+        $this->notifyPostLiked($db, $user_id, $like_id);
+        echo "1"; die;
+    }
+
+    public function get_post_likes()
+    {
+        $session = session();
+        if (!$session->get('isLoggedIn')) {
+            return $this->response->setStatusCode(401)->setJSON(['ok' => 0]);
+        }
+        $userId = (int) $session->get('id');
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+        $db = db_connect();
+        $postId = (int) ($this->request->getPost('post_id') ?? $this->request->getGet('post_id') ?? 0);
+        $filter = $this->normalizePostReact($this->request->getPost('filter') ?? $this->request->getGet('filter') ?? '');
+        if ($postId < 1) {
+            return $this->response->setJSON(['ok' => 0, 'error' => 'invalid']);
+        }
+
+        $summary = $this->getPostReactionSummary($db, $postId);
+        $sql = "SELECT post_like.val, users.user_id, users.name, users.username, users.profile_pic
+            FROM post_like
+            INNER JOIN users ON users.user_id = post_like.user_id
+            WHERE post_like.post_id=".$postId."
+              AND post_like.val IS NOT NULL AND post_like.val <> '' AND post_like.val <> '0'";
+        if ($filter !== '') {
+            if ($filter === 'like') {
+                $sql .= " AND (post_like.val='like' OR post_like.val='1')";
+            } else {
+                $sql .= " AND post_like.val=".$db->escape($filter);
             }
         }
-        else
-        {
-            $sql = "INSERT INTO `post_like`(`post_id`,`user_id`,`val`) VALUES ('".$like_id."','". $user_id."','1')";
-            $queryLike = $db->query($sql);
-            if(!empty($queryLike))
-            {
-                $sql = "SELECT * FROM posts WHERE post_id='".$like_id."'";
-                $query = $db->query($sql);
-                $result = $query->getRow();
-                foreach($result as $val)
-                {
-                    $sql = "INSERT INTO `notification`(`sender_id`,`user_id`,`type_of_notification`,`flash`) VALUES ('".$user_id."','".$result->user_id."','Liked','1')";
-                    $queryPost = $db->query($sql);
-                }
-                echo "1"; die;
+        $sql .= " ORDER BY post_like.liked_date DESC LIMIT 200";
+        $rows = $db->query($sql)->getResult();
+
+        $friendIds = [];
+        $sentIds = [];
+        $uidRows = $db->query(
+            "SELECT request_by, request_to, request_status
+             FROM friend_request
+             WHERE request_by=".$userId." OR request_to=".$userId
+        )->getResult();
+        foreach ($uidRows as $fr) {
+            $other = ((int) $fr->request_by === $userId) ? (int) $fr->request_to : (int) $fr->request_by;
+            if ($other < 1) {
+                continue;
             }
-            else
-            {
-                echo "00"; die;
-            } 
+            if ((string) $fr->request_status === '1') {
+                $friendIds[$other] = 1;
+            } elseif ((int) $fr->request_by === $userId) {
+                $sentIds[$other] = 1;
+            }
         }
+
+        $list = [];
+        $base = rtrim(base_url(), '/');
+        foreach ($rows as $row) {
+            $react = $this->normalizePostReact($row->val);
+            if ($react === '') {
+                continue;
+            }
+            $meta = $this->postReactMeta($react);
+            $uid = (int) $row->user_id;
+            $isMe = ($uid === $userId) ? 1 : 0;
+            $isFriend = (!$isMe && isset($friendIds[$uid])) ? 1 : 0;
+            $requestSent = (!$isMe && !$isFriend && isset($sentIds[$uid])) ? 1 : 0;
+            $pic = empty($row->profile_pic)
+                ? $base.'/assets/images/user.jpg'
+                : $base.'/'.$row->profile_pic;
+            $list[] = [
+                'user_id' => $uid,
+                'name' => (string) $row->name,
+                'username' => (string) $row->username,
+                'profile_pic' => $pic,
+                'react' => $react,
+                'emoji' => $meta['emoji'],
+                'label' => $meta['label'],
+                'is_me' => $isMe,
+                'is_friend' => $isFriend,
+                'request_sent' => $requestSent,
+            ];
+        }
+
+        // Friends first, then pending request, then others; keep self near top with friends
+        usort($list, static function ($a, $b) {
+            $rank = static function ($row) {
+                if (!empty($row['is_me'])) {
+                    return 0;
+                }
+                if (!empty($row['is_friend'])) {
+                    return 1;
+                }
+                if (!empty($row['request_sent'])) {
+                    return 2;
+                }
+                return 3;
+            };
+            $ra = $rank($a);
+            $rb = $rank($b);
+            if ($ra === $rb) {
+                return strcasecmp((string) $a['name'], (string) $b['name']);
+            }
+            return $ra <=> $rb;
+        });
+
+        return $this->response->setJSON([
+            'ok' => 1,
+            'post_id' => $postId,
+            'count' => (int) $summary['total'],
+            'counts' => $summary['counts'],
+            'top' => $summary['top'],
+            'list' => $list,
+        ]);
     }
 
     public function delete_img()
@@ -1879,38 +1982,48 @@ class PostController extends BaseController
             session_write_close();
         }
         extract($_POST);
+        $parentId = isset($parent_id) ? (int) $parent_id : 0;
         $sql = "SELECT * FROM posts WHERE post_id='".$post_commentid."'";
         $query = $db->query($sql);
         if(!empty($query))
         {   
             $row = $query->getRow();
-
-            $sql = "INSERT INTO `post_comment`(`post_id`, `user_id`, `post_comment`) VALUES ('".$post_commentid."','".$user_id."','".$post_comment."')";
+            static $parentColReady = false;
+            if (!$parentColReady) {
+                $parentCol = $db->query("SHOW COLUMNS FROM post_comment LIKE 'parent_id'")->getRow();
+                if (empty($parentCol)) {
+                    $db->query("ALTER TABLE post_comment ADD COLUMN parent_id INT UNSIGNED NULL DEFAULT NULL AFTER post_id");
+                }
+                $parentColReady = true;
+            }
+            if ($parentId > 0) {
+                $parentRow = $db->query("SELECT id FROM post_comment WHERE id=".$parentId." AND post_id=".(int) $post_commentid." LIMIT 1")->getRow();
+                if (empty($parentRow)) {
+                    $parentId = 0;
+                }
+            }
+            $parentSql = $parentId > 0 ? (string) $parentId : 'NULL';
+            $safeComment = $db->escape($post_comment);
+            $sql = "INSERT INTO `post_comment`(`post_id`, `parent_id`, `user_id`, `post_comment`) VALUES ('".(int) $post_commentid."',".$parentSql.",'".(int) $user_id."',".$safeComment.")";
             $query = $db->query($sql);
             $last_post_id = $db->insertID();
 
-            $sql = "SELECT * FROM post_comment INNER JOIN users ON post_comment.user_id=users.user_id WHERE id='".$last_post_id."'";
+            $sql = "SELECT post_comment.id, post_comment.parent_id, post_comment.post_comment, users.name, users.profile_pic, users.username, users.user_id
+                FROM post_comment INNER JOIN users ON post_comment.user_id=users.user_id WHERE post_comment.id='".$last_post_id."' LIMIT 1";
             $query = $db->query($sql);
             $result = $query->getResult();
 
-            if ($user_id != $row->user_id) {
-                $sql5 = "INSERT INTO `notification`(`sender_id`,`user_id`,`type_of_notification`,`flash`) VALUES ('".$user_id."','".$row->user_id."','Comment','1')";
-                $queryPost5 = $db->query($sql5);
-            }
-
-            $html_to_append = ''; 
-            $img = '';          
+            $html_to_append = '';
+            $postOwnerId = (int) ($row->user_id ?? 0);
             foreach($result as $val)
             {
-                $date = $val->comment_date;
-                $date1 = strtotime($date);
                 if($val->user_id == $user_id)
                 {
                     $link = base_url() . '/profile';
                 }
                 else
                 {
-                    $link = base_url() . '/' . $val->u_username;
+                    $link = base_url() . '/' . ($val->username ?? '');
                 }
                 if($val->profile_pic == '' || ($val->profile_pic == null))
                 {
@@ -1920,27 +2033,49 @@ class PostController extends BaseController
                 {
                     $img = base_url() . '/' . $val->profile_pic;
                 }
-
-                $html_to_append .= '<div class="d-flex mb-2">
-                                <div class="img1 me-2">
-                                    <a href="'.$link.'">
-                                        <img src="'.$img.'" alt="" class="img-fluid">
-                                    </a>
-                                </div> 
-                                <div class="w-100">
-                                    <div class="comment-text">
-                                        <a href="'.$link.'">
-                                        <h5 class="mb-1 fs-6 fw-500">'.ucwords(strtolower($val->name)).'</h5>
-                                        </a>
-                                        <p class="text-muted fs-11 mb-1">
-                                            '.date("d", strtotime($date)).'
-                                            '.date("F", strtotime($date)).' at '. date('H:i', $date1) .'</p>
-                                        <p class="mb-0">'.$val->post_comment.'</p>
-                                    </div>
-                                </div>
-                            </div>';
+                $isReply = !empty($val->parent_id);
+                $cid = (int) $val->id;
+                $safeName = htmlspecialchars(ucwords(strtolower((string) $val->name)), ENT_QUOTES, 'UTF-8');
+                $safeUser = htmlspecialchars(trim((string) ($val->username ?? '')), ENT_QUOTES, 'UTF-8');
+                $safeText = htmlspecialchars((string) $val->post_comment, ENT_QUOTES, 'UTF-8');
+                $safeText = preg_replace('/(@[A-Za-z0-9._-]+)/', '<span class="itanoh-cmt-reply-ref">$1</span>', $safeText);
+                $replyTarget = $isReply ? (int) $val->parent_id : $cid;
+                if ($replyTarget < 1) {
+                    $replyTarget = $cid;
+                }
+                $replyBtn = '<button type="button" class="itanoh-cmt-reply-btn" data-comment-id="'.$replyTarget.'" data-name="'.$safeName.'" data-username="'.$safeUser.'">Reply</button>';
+                $deleteBtn = '<button type="button" class="itanoh-cmt-delete" data-comment-id="'.$cid.'" title="Delete" aria-label="Delete"><i class="bi bi-trash"></i></button>';
+                $html_to_append .= '<div class="d-flex post-comment_bx'.($isReply ? ' is-reply' : '').'" data-id="'.$cid.'" data-parent="'.(int) ($val->parent_id ?? 0).'" data-user-id="'.(int) $val->user_id.'">'
+                    .'<div class="img1"><a href="'.$link.'"><img src="'.$img.'" alt=""></a></div>'
+                    .'<div class="itanoh-cmt-body">'
+                    .'<div class="comment-text">'
+                    .'<p class="itanoh-cmt-text mb-0"><a href="'.$link.'" class="itanoh-cmt-name">'.$safeName.'</a> '.$safeText.'</p>'
+                    .'</div>'
+                    .'<div class="itanoh-cmt-reacts" data-comment-id="'.$cid.'" data-mine="">'
+                    .'<div class="itanoh-cmt-actions">'
+                    .$replyBtn
+                    .'<div class="itanoh-cmt-react-summary"></div>'
+                    .'<div class="itanoh-cmt-actions-end">'
+                    .$deleteBtn
+                    .'<button type="button" class="itanoh-cmt-heart-btn" data-emoji="❤️" title="Like" aria-label="Like"><i class="bi bi-heart"></i></button>'
+                    .'</div></div></div>'
+                    .'</div></div>';
+                if (!$isReply) {
+                    $html_to_append .= '<div class="itanoh-cmt-replies" data-parent="'.$cid.'"></div>';
+                }
             }
-            echo $html_to_append; die;
+            echo $html_to_append;
+            if (function_exists('fastcgi_finish_request')) {
+                @session_write_close();
+                @fastcgi_finish_request();
+            } else {
+                if (function_exists('ob_end_flush')) { @ob_end_flush(); }
+                @flush();
+            }
+            if ($user_id != $row->user_id) {
+                $db->query("INSERT INTO `notification`(`sender_id`,`user_id`,`type_of_notification`,`flash`) VALUES ('".(int) $user_id."','".(int) $row->user_id."','Comment','1')");
+            }
+            die;
         }
     }
 

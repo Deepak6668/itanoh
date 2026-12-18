@@ -1,233 +1,202 @@
-<?php include 'include/header.php';
-error_reporting(0);
-$loginId = session()->id; 
-?>
-    <div class="d-flex">
-        <?php include 'include/sidebar.php';?> 
-        <div class="content w-100">
-            <div class="container-fluid p-0">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <div class="w-100 me-2">
-                        <h5 class="mb-0">Groupes</h5>
-                    </div>
-                    <input type="hidden" class="txt_csrfname" name="<?= csrf_token() ?>" value="<?= csrf_hash() ?>" />
-                    <div class="text-end">
-                        <a href="<?php echo base_url(); ?>/creategroup" class="btn btn1 mt-2">Créer un groupe</a>
-                    </div>
-                </div>
+<?php include 'include/header.php'; ?>
 
-                <nav>
-                    <div class="nav nav-tabs nav-tabs-1 mb-3 flex-nowrap" id="nav-tab" role="tablist">
-                        <button class="nav-link w-50 active" id="nav-g1-tab" data-bs-toggle="tab" data-bs-target="#nav-g1" type="button" role="tab" aria-controls="nav-g1" aria-selected="true">Mon groupe</button>
-                        <button class="nav-link w-50" id="nav-g2-tab" data-bs-toggle="tab" data-bs-target="#nav-g2" type="button" role="tab" aria-controls="nav-g2" aria-selected="false">Groupe rejoint</button>
-                    </div>
-                </nav>
-                <div class="tab-content border-0 p-0" id="nav-tabContent">
-                    <div class="tab-pane fade active show" id="nav-g1" role="tabpanel" aria-labelledby="nav-g1-tab">
-                        <div class="row g-3">
-                            <?php if($mygroups){ ?>
-                                <?php foreach($mygroups as $mygr){ 
-                                   ?>
-                                    <div class="col-lg-4 col-md-4 col-sm-12 col-12">
-                                        <div class="group-boxs">
-                                            <div class="img1">
-                                                <a href="<?php echo base_url(); ?>/group-info/<?php echo $mygr['group_id']; ?>"> 
-                                                    <?php if($mygr['group_cover']!=""){ ?>
-                                                    <img src="<?php echo base_url(); ?>/<?php echo $mygr['group_cover']; ?>" class="img-fluid w-100" alt="">
-                                                <?php }else{ ?>
-                                                    <img src="<?php echo base_url(); ?>/assets/images/img1.jpg" class="img-fluid w-100" alt="">
-                                                <?php } ?>
-                                                </a>
-                                            </div>
-                                            <div class="txt">
-                                                <h5 class="fs-6 mb-1"><a href="<?php echo base_url(); ?>/group-info/<?php echo $mygr['group_id']; ?>"><?php echo ucfirst($mygr['group_name']); ?></a></h5>
-                                                <p class="text-muted mb-1 fs-13"><?php echo $mygr['members_count']; ?> membres <!-- <span><i class="fas fa-circle mx-1"></i></span> 10 posts a day --></p>
-                                                <div>
-                                                    <a href="<?php echo base_url(); ?>/group-info/<?php echo $mygr['group_id']; ?>" class="btn btn1 mt-3 w-100">Visite en groupe</a>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                <?php } ?>
-                            <?php }else{
-                                ?>
-                                <div class="col-lg-12 col-md-12 col-sm-12 col-12">
-                                    <?php  echo "Vous n'avez pas encore créé de groupe."; ?>
-                                </div>
-                                <?php
-                            } ?>
-                        </div>
-                    </div>
-                    <div class="tab-pane fade" id="nav-g2" role="tabpanel" aria-labelledby="nav-g2-tab">
-                        <div class="row g-3">
-                            <?php if($joined){ ?>
-                                <?php foreach($joined as $joinedgr){ 
-                                   
-                                   ?>
-                                    <div class="col-lg-4 col-md-4 col-sm-12 col-12">
-                                        <div class="group-boxs">
-                                            <div class="img1">
-                                                <a href="<?php echo base_url(); ?>/group-info/<?php echo $joinedgr->group->group_id; ?>"> 
-                                                    <?php if($joinedgr->group->group_cover!=""){ ?>
-                                                    <img src="<?php echo base_url(); ?>/<?php echo $joinedgr->group->group_cover; ?>" class="img-fluid w-100" alt="">
-                                                <?php }else{ ?>
-                                                    <img src="<?php echo base_url(); ?>/assets/images/img1.jpg" class="img-fluid w-100" alt="">
-                                                <?php } ?>
-                                                </a>
-                                            </div>
-                                            <div class="txt">
-                                                <h5 class="fs-6 mb-1"><a href="<?php echo base_url(); ?>/group-info/<?php echo $joinedgr->group->group_id; ?>"><?php echo ucfirst($joinedgr->group->group_name); ?></a></h5>
-                                                <p class="text-muted mb-1 fs-13"><?php echo $joinedgr->members_count; ?> members <!-- <span><i class="fas fa-circle mx-1"></i></span> 10 posts a day --></p>
-                                                <div>
-                                                    <a href="<?php echo base_url(); ?>/group-info/<?php echo $joinedgr->group->group_id; ?>" class="btn btn1 mt-3 w-100">Visite en groupe</a>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                <?php } ?>
-                            <?php }
-                            else{
-                                ?>
-                                <div class="col-lg-12 col-md-12 col-sm-12 col-12">
-                                    <center><?php echo "Vous n'avez encore rejoint aucun groupe."; ?></center>
-                                </div>
-                                <?php
-                            } ?>
-                        </div>
-                    </div>
-                </div>
+<div class="d-flex itanoh-groups-page">
+    <?php include 'include/sidebar.php'; ?>
 
-                
-                <hr>
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <div class="w-100 me-2">
-                        <h5 class="mb-0">suggéré pour vous</h5>
-                    </div>
-                    <!-- <div class="text-end">
-                        <a href="<?php echo base_url(); ?>/creategroup" class="btn btn1 mt-2">Create group</a>
-                    </div> -->
+    <div class="content w-100">
+        <div class="container-fluid p-0 itanoh-groups-wrap">
+            <?php include 'include/verify-reminder.php'; ?>
+
+            <div class="itanoh-groups-head">
+                <div>
+                    <h1>Groupes</h1>
+                    <p>Créez, rejoignez et explorez des communautés</p>
                 </div>
-                <div class="row g-3" id="main">
-                    <?php if($group){ 
-                        $array = [];
-                        if(!empty($requested))
-                        {
-                            foreach ($requested as $request) {
-                                $req_group = $request->group_id;
-                                array_push($array, $req_group);
-                            }
-                        }
-                        $join_array = [];
-                        if(!empty($joined))
-                        {
-                            foreach ($joined as $join) {
-                                $join_group = $join->group_id;
-                                array_push($join_array, $join_group);
-                            }
-                        }
+                <a href="<?php echo base_url(); ?>/creategroup" class="itanoh-groups-create">
+                    <i class="bi bi-plus-lg"></i> Créer un groupe
+                </a>
+            </div>
+
+            <input type="hidden" class="txt_csrfname" name="<?= csrf_token() ?>" value="<?= csrf_hash() ?>" />
+
+            <div class="itanoh-groups-tabs" role="tablist">
+                <button type="button" class="itanoh-groups-tab is-active" data-panel="mine">Mon groupe</button>
+                <button type="button" class="itanoh-groups-tab" data-panel="joined">Groupe rejoint</button>
+            </div>
+
+            <div id="itanohGroupsMine">
+                <div class="row g-3" id="mine_list">
+                    <?php
+                    if (empty($mygroups)) {
                         ?>
-                        <?php foreach($group as $gr){ 
-                            if(!in_array($gr['group_id'],$join_array)){
-                            ?>
-                            <div class="col-lg-4 col-md-4 col-sm-12 col-12">
-                                <div class="group-boxs">
-                                    <div class="img1">
-                                        <a href="<?php echo base_url(); ?>/group-info/<?php echo $gr['group_id']; ?>"> 
-                                            <?php if($gr['group_cover']!=""){ ?>
-                                            <img src="<?php echo base_url(); ?>/<?php echo $gr['group_cover']; ?>" class="img-fluid w-100" alt="">
-                                        <?php }else{ ?>
-                                            <img src="<?php echo base_url(); ?>/assets/images/img1.jpg" class="img-fluid w-100" alt="">
-                                        <?php } ?>
-                                        </a>
-                                    </div>
-                                    <div class="txt">
-                                        <h5 class="fs-6 mb-1"><a href="<?php echo base_url(); ?>/group-info/<?php echo $gr['group_id']; ?>"><?php echo ucfirst($gr['group_name']); ?></a></h5>
-                                        <p class="text-muted mb-1 fs-13"><?php echo $gr['members_count']; ?> membres <!-- <span><i class="fas fa-circle mx-1"></i></span> 10 posts a day --></p>
-                                        <div>
-                                            <?php
-                                            if(!in_array($gr['group_id'],$array))
-                                            {
-                                                ?>
-                                            <a href="javascript:void(0);" onclick="joingroup('<?php echo $gr['group_id']; ?>')" class="btn btn1 mt-3 w-100">Rejoindre le groupe</a>
-                                                <?php
-                                            }
-                                            else
-                                            {
-                                                ?>
-                                            <a href="javascript:void(0);" class="btn btn1 mt-3 w-100">Demandée</a>
-                                                <?php
-                                            }
-                                            ?>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        <?php } } ?>
-                    <?php } ?>
-                </div>
-            </div>
-        </div>
-
-        <div class="message-box">
-
-            <div class="scrollbar">
-
-                <div class="inner">
-
-                    <h6 class="text-muted fw-500 mb-4 text-uppercase">Amies</h6>
-                        <div class="chatslist">
-                            <?php
-                                include('friend-list.php');
-                            ?>
+                        <div class="col-12">
+                            <div class="itanoh-groups-empty">Vous n'avez pas encore créé de groupe.</div>
                         </div>
+                        <?php
+                    } else {
+                        echo view('group_cards', [
+                            'rows' => $mygroups,
+                            'type' => 'mine',
+                        ]);
+                    }
+                    ?>
                 </div>
-
+                <div class="itanoh-groups-loading" id="itanohMineLoading" aria-live="polite">
+                    <span></span>
+                    <p>Loading groups...</p>
+                </div>
             </div>
 
-            <div class="search-box2">
-
-                <input type="text" class="form-control" placeholder="Recherche" fdprocessedid="7o5ggc">
-
-                <i class="fa-solid fa-search icon d-none d-lg-block"></i>
-
+            <div id="itanohGroupsJoined" style="display:none;">
+                <div class="row g-3" id="joined_list">
+                    <?php
+                    if (empty($joined)) {
+                        ?>
+                        <div class="col-12">
+                            <div class="itanoh-groups-empty">Vous n'avez encore rejoint aucun groupe.</div>
+                        </div>
+                        <?php
+                    } else {
+                        echo view('group_cards', [
+                            'rows' => $joined,
+                            'type' => 'joined',
+                        ]);
+                    }
+                    ?>
+                </div>
+                <div class="itanoh-groups-loading" id="itanohJoinedLoading" aria-live="polite">
+                    <span></span>
+                    <p>Loading groups...</p>
+                </div>
             </div>
 
+            <div class="itanoh-groups-suggest">
+                <h2>Suggéré pour vous</h2>
+                <div class="row g-3" id="suggest_list">
+                    <?php
+                    if (empty($group)) {
+                        ?>
+                        <div class="col-12">
+                            <div class="itanoh-groups-empty">Aucune suggestion</div>
+                        </div>
+                        <?php
+                    } else {
+                        echo view('group_cards', [
+                            'rows' => $group,
+                            'type' => 'suggest',
+                            'requestedIds' => $requested_ids ?? [],
+                        ]);
+                    }
+                    ?>
+                </div>
+                <div class="itanoh-groups-loading" id="itanohSuggestLoading" aria-live="polite">
+                    <span></span>
+                    <p>Loading more...</p>
+                </div>
+            </div>
         </div>
-	</div>
-<script>
+    </div>
 
-    var SITEURL = "<?php echo base_url(); ?>";
-    var page = 1;
-    var isDataLoading = true;
-    var isLoading = false;
-    $(window).scroll(function () {
-        if ($(window).scrollTop() + $(window).height() >= $(document).height() - 500) {
-            if (isLoading == false) {
-                isLoading = true;
-                if (isDataLoading) {
-                    load_more(page);
-                    page++;
-                }
-            }
-        }
-    });
-    function load_more(page) {
+    <?php include 'friend-list.php'; ?>
+</div>
+
+<script type="text/javascript">
+(function () {
+    var feeds = {
+        mine: { page: 1, busy: false, done: <?php echo empty($mygroups_more) ? 'true' : 'false'; ?>, box: '#mine_list', loader: '#itanohMineLoading', type: 'mine' },
+        joined: { page: 1, busy: false, done: <?php echo empty($joined_more) ? 'true' : 'false'; ?>, box: '#joined_list', loader: '#itanohJoinedLoading', type: 'joined' },
+        suggest: { page: 1, busy: false, done: <?php echo empty($suggest_more) ? 'true' : 'false'; ?>, box: '#suggest_list', loader: '#itanohSuggestLoading', type: 'suggest' }
+    };
+    var userScrolled = false;
+    var activePanel = 'mine';
+    var baseUrl = "<?php echo base_url(); ?>";
+
+    function stripMeta(html) {
+        var meta = /<!--itanoh-groups more="(\d)" next="(\d+)"-->/.exec(html || '');
+        return {
+            more: meta ? meta[1] === '1' : false,
+            next: meta ? parseInt(meta[2], 10) || 0 : 0,
+            html: (html || '').replace(/<!--itanoh-groups[\s\S]*?-->/, '')
+        };
+    }
+
+    function showLoader(id, on) {
+        $(id).toggleClass('is-on', !!on);
+    }
+
+    function loadGroups(key) {
+        var feed = feeds[key];
+        if (!feed || feed.busy || feed.done) { return; }
+        if (key === 'mine' && activePanel !== 'mine') { return; }
+        if (key === 'joined' && activePanel !== 'joined') { return; }
+        feed.busy = true;
+        showLoader(feed.loader, true);
         $.ajax({
-            url: SITEURL+"/load_more_group?page=" + page,
-            type: "GET",
-            dataType: "html",
-        }).done(function (data) {
-            isLoading = false;
-            if (data.length == 0) {
-                isDataLoading = false;
-                $('#loader').hide();
-                return;
+            url: baseUrl + '/load_more_group?type=' + feed.type + '&page=' + feed.page,
+            type: 'get',
+            dataType: 'html',
+            cache: false
+        }).done(function (response) {
+            var parsed = stripMeta(response);
+            showLoader(feed.loader, false);
+            if ($.trim(parsed.html) !== '') {
+                $(feed.box).find('.itanoh-groups-empty').closest('.col-12').remove();
+                $(feed.box).append(parsed.html);
             }
-            $('#loader').hide();
-            $('#main').append(data).show('slow');
-        }).fail(function (jqXHR, ajaxOptions, thrownError) {
-            console.log('No response');
+            if (!parsed.more) {
+                feed.done = true;
+            } else {
+                feed.page = parsed.next;
+            }
+            feed.busy = false;
+        }).fail(function () {
+            showLoader(feed.loader, false);
+            feed.busy = false;
         });
     }
+
+    function nearBottom($el) {
+        if (!$el.length || !$el.is(':visible')) { return false; }
+        var viewBottom = $(window).scrollTop() + $(window).height();
+        return viewBottom > ($el.offset().top + $el.outerHeight() - 140);
+    }
+
+    function maybeLoad() {
+        if (!userScrolled) { return; }
+        if (activePanel === 'mine' && nearBottom($('#mine_list'))) {
+            loadGroups('mine');
+        }
+        if (activePanel === 'joined' && nearBottom($('#joined_list'))) {
+            loadGroups('joined');
+        }
+        if (nearBottom($('#suggest_list'))) {
+            loadGroups('suggest');
+        }
+    }
+
+    $(window).on('wheel touchmove scroll', function () {
+        userScrolled = true;
+        maybeLoad();
+    });
+
+    $(document).ready(function () {
+        $('.itanoh-groups-tab').on('click', function () {
+            var panel = $(this).data('panel');
+            activePanel = panel;
+            $('.itanoh-groups-tab').removeClass('is-active');
+            $(this).addClass('is-active');
+            if (panel === 'mine') {
+                $('#itanohGroupsMine').show();
+                $('#itanohGroupsJoined').hide();
+                $('#itanohJoinedLoading').removeClass('is-on');
+            } else {
+                $('#itanohGroupsJoined').show();
+                $('#itanohGroupsMine').hide();
+                $('#itanohMineLoading').removeClass('is-on');
+            }
+        });
+    });
+})();
 </script>
-<?php include 'include/footer.php';?>
+
+<?php include 'include/footer.php'; ?>

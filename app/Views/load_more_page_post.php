@@ -1,5 +1,4 @@
 <?php
-    date_default_timezone_set('Canada/Central');
     if(!empty($post) && count($post)>0)
     {
         $user_profile_pic = base_url().'/assets/images/img1.jpg';
@@ -21,81 +20,8 @@
             {
                 $profile_pic = base_url().'/'.$p->u_profile;
             }
-            $s = $p->p_added;
-            $time=strtotime($s);
-            $SECOND = 1;
-            $MINUTE = 60 * $SECOND;
-            $HOUR = 60 * $MINUTE;
-            $DAY = 24 * $HOUR;
-            $MONTH = 30 * $DAY;
-            $before = time() - $time;
-            $ago = '';
-            if ($before > 0 && $before < 1 * $MINUTE)
-            {
-                $ago = $before . " sec ago";
-            }
-            if ($before > 1 * $MINUTE && $before < 2 * $MINUTE)
-            {
-                $ago = "1 min ago";
-            }
-            if ($before > 2 * $MINUTE && $before < 45 * $MINUTE)
-            {
-                $ago = floor($before / 60) . " min ago";
-            }
-            if ($before > 45 * $MINUTE && $before < 90 * $MINUTE)
-            {
-                $ago = "1 hour ago";
-            }
-            if ($before > 90 * $MINUTE && $before < 24 * $HOUR)
-            {
-                $ago = floor($before / 60 / 60). " hour ago";
-            }
-            if ($before > 24 * $HOUR && $before < 48 * $HOUR)
-            {
-                $ago = "1 day ago";
-            }
-            if ($before > 48 * $HOUR && $before < 30 * $DAY)
-            {
-                $ago = floor($before / 60 / 60 / 24) . " day ago";
-            }
-            if ($before > 30 * $DAY && $before < 12 * $MONTH)
-            {
-                $months = floor($before / 60 / 60 / 24 / 30);
-                $ago = $months <= 1 ? "1 month" : $months . " month ago";
-            }
-            elseif($before > 12 * $MONTH)
-            {
-                $years = floor  ($before / 60 / 60 / 24 / 30 / 12);
-                $ago = $years <= 1 ? "1 year ago" : $years." years ago";
-            }
-            $now = new DateTime;
-                $ago = new DateTime($s);
-                $diff = $now->diff($ago);
-
-                $diff->w = floor($diff->d / 7);
-                $diff->d -= $diff->w * 7;
-
-                $string = array(
-                    'y' => 'year',
-                    'm' => 'month',
-                    'w' => 'week',
-                    'd' => 'day',
-                    'h' => 'hour',
-                    'i' => 'minute',
-                    's' => 'second',
-                );
-
-                $i=1;
-                foreach ($string as $k => &$v) {
-                    if ($diff->$k) {
-                        $v = $diff->$k . ' ' . $v . ($diff->$k > 1 ? 's' : '');
-                    } else {
-                        unset($string[$k]);
-                    }
-                }
-                $full = false;
-                if (!$full) $string = array_slice($string, 0, 1);
-                $ago = $string ? implode(', ', $string) . ' ago' : 'just now';
+            $ago = itanoh_time_ago($p->p_added ?? '');
+            $privacyBadge = itanoh_privacy_badge_html($p->u_privacy ?? 'public');
 
             ?>
             <div class="col-lg-12" id="div<?php echo $p->p_id; ?>">
@@ -123,12 +49,10 @@
                                         </a>
                                     </span>
                                 <?php } ?>
-                                <a href="#">
-                                    <p class="text-muted fs-12 mb-0 itanoh-post-meta">
-                                    <?php echo $ago; ?>
-                                    <span class="itanoh-public"><i class="bi bi-globe"></i> Public</span>
-                                    </p>
-                                </a>
+                                <p class="text-muted fs-12 mb-0 itanoh-post-meta">
+                                    <?php echo htmlspecialchars($ago, ENT_QUOTES, 'UTF-8'); ?>
+                                    <?php echo $privacyBadge; ?>
+                                </p>
                             </div>
                             <?php if($p->editor=='yes' || $p->admin=='yes'){ ?>
                             <div class="me-3">
@@ -382,32 +306,16 @@
                         ?>
                     </div>
 
-                    <div class="itanoh-post-foot">
-                        <div class="itanoh-post-stats">
-                            <span class="itanoh-reacts">
-                                <i class="bi bi-hand-thumbs-up-fill itanoh-r-like"></i>
-                                <i class="bi bi-heart-fill itanoh-r-love"></i>
-                                <i class="bi bi-emoji-smile-fill itanoh-r-wow"></i>
-                                <span id="text_black<?php echo $p->p_id; ?>"><?php echo (int) $p->like_count; ?></span>
-                            </span>
-                            <button type="button" class="itanoh-stat-comments showCommBox" id="showCommBox<?php echo $p->p_id; ?>count">
-                                <span id="text_comment<?php echo $p->p_id; ?>"><?php echo (int) $p->comment_count; ?></span> Comments
-                            </button>
-                        </div>
-                        <div class="itanoh-post-actions">
-                            <button class="itanoh-action like_clic <?php if($p->liked=='yes'){ echo 'text-main'; } ?>" value="<?php echo $p->p_id; ?>" id="like_id<?php echo $p->p_id; ?>" type="group">
-                                <i class="bi <?php echo ($p->liked=='yes') ? 'bi-heart-fill' : 'bi-heart'; ?>"></i> Like
-                            </button>
-                            <button type="button" class="itanoh-action showCommBox" id="showCommBox<?php echo $p->p_id; ?>">
-                                <i class="bi bi-chat"></i> Comment
-                            </button>
-                            <button type="button" class="itanoh-action">
-                                <i class="bi bi-send"></i> Share
-                            </button>
-                        </div>
-                        <div id="show_comm_box<?php echo $p->p_id; ?>"></div>
-                        <div id="show_comm<?php echo $p->p_id; ?>" class="d-none"></div>
-                    </div>
+                    <?php
+                    echo view('partials/post_react_foot', [
+                        'post_id' => (int) $p->p_id,
+                        'like_count' => (int) ($p->like_count ?? 0),
+                        'liked' => $p->liked ?? 'no',
+                        'my_react' => $p->my_react ?? '',
+                        'react_top' => $p->react_top ?? [],
+                        'comment_count' => (int) ($p->comment_count ?? 0),
+                    ]);
+                    ?>
                 </div>
             </div>
             <?php

@@ -183,21 +183,19 @@ class Home extends BaseController
         if(!$session->get('isLoggedIn'))
         {
            echo "loggedout";
+           return;
         }
-        $SignupModel = model(SignupModel::class);
+        $user_id = (int) $session->get('id');
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
         $db = db_connect();
-        $user_id = $this->session->id;
-        $data['detail'] = $SignupModel->where('user_id',$user_id)->first();
-        $login_status = $data['detail']['login_status'];
-        if($login_status=='Active')
-        {
-            $update_login1 = "UPDATE users SET last_logi='".time()."' WHERE user_id='".$user_id."'";
-            $query1 = $db->query($update_login1);
-        }
-        else
-        {
+        $row = $db->query("SELECT login_status FROM users WHERE user_id=".$user_id." LIMIT 1")->getRow();
+        if (empty($row) || $row->login_status !== 'Active') {
             echo "loggedout";
+            return;
         }
+        $db->query("UPDATE users SET last_logi='".time()."' WHERE user_id=".$user_id);
     }
 
     public function signup()
@@ -352,35 +350,7 @@ class Home extends BaseController
                 </html>';
                 $message = $content;
 
-                $mail->isSMTP();  
-                $mail->SMTPDebug = 0;
-                $mail->Host         = 'smtp.gmail.com'; //smtp.google.com
-                $mail->SMTPAuth     = true;     
-                $mail->AuthType = 'LOGIN';
-                $mail->Username     = 'info.oceandegrace@gmail.com';  
-                $mail->Password     = 'sfxpyywwniiqjvxh';
-                $mail->SMTPSecure   = 'tls';  
-                $mail->Port         = 587;  
-                $mail->Subject      = "Merci de vous inscrire sur ITANOH";
-                $mail->Body         = $message;
-                $mail->setFrom('info.oceandegrace@gmail.com', 'itanoh');
-                $mail->addAddress($email);
-                $mail->SMTPOptions = array(
-                    'ssl' => array(
-
-                        'verify_peer' => false,
-
-                        'verify_peer_name' => false,
-
-                        'allow_self_signed' => true
-
-                    )
-
-                );  
-
-                $mail->isHTML(true);      
-
-                
+                $this->configureSmtpMailer($mail, $email, 'Merci de vous inscrire sur ITANOH', $message);
 
                 if(!$mail->send()) {
 
@@ -464,12 +434,20 @@ class Home extends BaseController
             }
         }
 
-        // Friend List
+        // Friend List (sidebar: 15 at a time)
         if (!empty($friend_ids)) {
             $builder = $db->table('users');
-            $builder->whereIn('user_id', $friend_ids)
-                    ->where('account_status', '1');
-            $data['friend_list'] = $builder->get()->getResult();
+            $builder->select('user_id, name, username, profile_pic, status, last_logi, logout_time')
+                    ->whereIn('user_id', $friend_ids)
+                    ->where('account_status', '1')
+                    ->orderBy('name', 'ASC')
+                    ->limit(16);
+            $sidebarFriends = $builder->get()->getResult();
+            $data['sidebar_friends_more'] = count($sidebarFriends) > 15 ? 1 : 0;
+            if ($data['sidebar_friends_more']) {
+                array_pop($sidebarFriends);
+            }
+            $data['friend_list'] = $sidebarFriends;
         }
          $sugg_friend_ids = [];
         $sugg = $db->table('friend_request')
@@ -499,6 +477,14 @@ class Home extends BaseController
 
         // Limit suggestions to, say, 10 users
         $data['people_you_may_know'] = $suggestedBuilder->limit(3)->get()->getResult();
+      
+        $sql = "SELECT * FROM product WHERE status='1' ORDER BY id DESC LIMIT 2";
+        $query = $db->query($sql);
+
+        if (!empty($query)) {
+            $result = $query->getResult();
+            $data['product_list'] = $result;
+        }
        
         // More logic (chat, posts, comments, groups...) should follow similarly optimized.
         
@@ -970,68 +956,73 @@ class Home extends BaseController
     public function profile_pic() //profile_pic()
     {
         $session = session();
-        $SignupModel = model(SignupModel::class);
         if(!$session->get('isLoggedIn'))
         {
-           return redirect()->route('login');
+           return $this->response->setStatusCode(401)->setBody('0');
         }
-        $user_id = $this->session->id;
+        $user_id = (int) $session->get('id');
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
         $db = db_connect();
-        extract($_FILES);
-        $path = '';
-        $filePath = '';
         $sqluser = "SELECT * FROM users Where user_id='".$user_id."'";
         $queryuser = $db->query($sqluser);
         $result = $queryuser->getRow();
+        if (empty($result)) {
+            return $this->response->setBody('0');
+        }
         $username = $result->username;
-        $folder_name1 = str_replace('.','_',$username);
-        $folder_name =  'imgs/'.$folder_name1;
+        $folder_name1 = str_replace('.','_',(string) $username);
+        $folder_name = 'imgs/'.$folder_name1;
+        if (!is_dir(FCPATH . $folder_name) && !is_dir($folder_name)) {
+            @mkdir($folder_name, 0777, true);
+        }
         $file = $this->request->getFile('file');
-        if($file->isValid() && ! $file->hasMoved())
+        if ($file && $file->isValid() && ! $file->hasMoved())
         {
             $imageName = $file->getRandomName();
-            $path = $file->move($folder_name,$imageName);
+            $file->move($folder_name, $imageName);
             $filePath = $folder_name . '/' . $imageName;
-            $sqlupdate = "UPDATE users SET profile_pic='".$filePath."' WHERE user_id='".$user_id."'";
-            $query = $db->query($sqlupdate);
-            if(!empty($query))
-            {
-                echo base_url() . '/' . $filePath; die;
-            }
-            else
-            {
-                echo "0"; die;
-            }
+            $db->query("UPDATE users SET profile_pic=".$db->escape($filePath)." WHERE user_id=".$user_id);
+            return $this->response->setBody(rtrim(base_url(), '/') . '/' . $filePath);
         }
-        echo base_url() . '/' . $filePath;
+        return $this->response->setBody('0');
     }
 
     public function cover_pic() //profile_pic()
     {
         $session = session();
-        $SignupModel = model(SignupModel::class);
         if(!$session->get('isLoggedIn'))
         {
-           return redirect()->route('login');
+           return $this->response->setStatusCode(401)->setBody('0');
         }
-        $user_id = $this->session->id;
+        $user_id = (int) $session->get('id');
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
         $db = db_connect();
         $sqluser = "SELECT * FROM users Where user_id='".$user_id."'";
         $queryuser = $db->query($sqluser);
         $result = $queryuser->getRow();
+        if (empty($result)) {
+            return $this->response->setBody('0');
+        }
         $username = $result->username;
-        $folder_name1 = str_replace('.','_',$username);
-        $folder_name =  'imgs/'.$folder_name1;
+        $folder_name1 = str_replace('.','_',(string) $username);
+        $folder_name = 'imgs/'.$folder_name1;
+        if (!is_dir(FCPATH . $folder_name) && !is_dir($folder_name)) {
+            @mkdir($folder_name, 0777, true);
+        }
         $file = $this->request->getFile('file');
-        if($file->isValid() && ! $file->hasMoved())
+        if ($file && $file->isValid() && ! $file->hasMoved())
         {
             $imageName = $file->getRandomName();
-            $path = $file->move($folder_name,$imageName);
-            $filePath =  $folder_name . '/' . $imageName;
-            $sqlupdate = "UPDATE users SET cover_pic='".$filePath."' WHERE user_id='".$user_id."'";
-            $query = $db->query($sqlupdate);
-            echo base_url() . '/' . $filePath;
+            $file->move($folder_name, $imageName);
+            $filePath = $folder_name . '/' . $imageName;
+            $db->query("UPDATE users SET cover_pic=".$db->escape($filePath)." WHERE user_id=".$user_id);
+            return $this->response->setBody(rtrim(base_url(), '/') . '/' . $filePath);
         }
+        return $this->response->setBody('0');
     }
 
     public function setting()
@@ -1044,7 +1035,9 @@ class Home extends BaseController
         }
         $db = db_connect();
         $user_id = $this->session->id;
+        itanoh_ensure_account_privacy_column($db);
         $data['detail'] = $SignupModel->where('user_id',$user_id)->first();
+        $data['account_privacy'] = itanoh_normalize_privacy($data['detail']['account_privacy'] ?? 'public');
         /*friend list*/
         $sql = "SELECT * FROM friend_request Where request_by='".$user_id."' OR request_to='".$user_id."'";
         $query = $db->query($sql);
@@ -1160,10 +1153,12 @@ class Home extends BaseController
         {
            return redirect()->route('login');
         }
-        $user_id = $this->session->id;
+        $user_id = (int) $this->session->id;
         $db = db_connect();
+        itanoh_ensure_account_privacy_column($db);
         $data['keyword'] = $keyword;
-        $peoplesql = "SELECT * FROM users WHERE name LIKE '".$keyword."%' AND user_id!='".$user_id."' AND user_id!='28' ORDER BY logout_time<last_logi DESC LIMIT 3";
+        $visible = itanoh_visible_user_sql($user_id, 'users');
+        $peoplesql = "SELECT * FROM users WHERE name LIKE '".$keyword."%' AND user_id!='".$user_id."' AND user_id!='28' AND account_status='1' AND ".$visible." ORDER BY logout_time<last_logi DESC LIMIT 3";
         $peoplequery = $db->query($peoplesql);
         if(!empty($peoplequery))
         {
@@ -1215,14 +1210,16 @@ class Home extends BaseController
         {
            return redirect()->route('login');
         }
-        $user_id = $this->session->id;
+        $user_id = (int) $this->session->id;
         $db = db_connect();
+        itanoh_ensure_account_privacy_column($db);
+        $visible = itanoh_visible_user_sql($user_id, 'users');
         $data['detail'] = $SignupModel->where('user_id',$user_id)->first();
         $data['keyword'] = $keyword;
         $data['type'] = $type;
         if($type=='all')
         {
-            $peoplesql = "SELECT * FROM users WHERE name LIKE '".$keyword."%' AND user_id!='".$user_id."' AND user_id!='28' ORDER BY logout_time<last_logi DESC";
+            $peoplesql = "SELECT * FROM users WHERE name LIKE '".$keyword."%' AND user_id!='".$user_id."' AND user_id!='28' AND account_status='1' AND ".$visible." ORDER BY logout_time<last_logi DESC";
             $peoplequery = $db->query($peoplesql);
             if(!empty($peoplequery))
             {
@@ -1237,7 +1234,7 @@ class Home extends BaseController
         {
             if($type=='people')
             {
-                $peoplesql = "SELECT * FROM users WHERE name LIKE '".$keyword."%' AND user_id!='".$user_id."' AND user_id!='28' ORDER BY logout_time<last_logi DESC";
+                $peoplesql = "SELECT * FROM users WHERE name LIKE '".$keyword."%' AND user_id!='".$user_id."' AND user_id!='28' AND account_status='1' AND ".$visible." ORDER BY logout_time<last_logi DESC";
                 $peoplequery = $db->query($peoplesql);
                 if(!empty($peoplequery))
                 {
@@ -1294,9 +1291,11 @@ class Home extends BaseController
         {
            return redirect()->route('login');
         }
-        $user_id = $this->session->id;
+        $user_id = (int) $this->session->id;
         $db = db_connect();
-        $sql = "SELECT * FROM users WHERE name LIKE '".$keyword."%' AND user_id!='".$user_id."' AND user_id!='28' ORDER BY logout_time<last_logi DESC";
+        itanoh_ensure_account_privacy_column($db);
+        $visible = itanoh_visible_user_sql($user_id, 'users');
+        $sql = "SELECT * FROM users WHERE name LIKE '".$keyword."%' AND user_id!='".$user_id."' AND user_id!='28' AND account_status='1' AND ".$visible." ORDER BY logout_time<last_logi DESC";
         $query = $db->query($sql);
         if(!empty($query))
         {
@@ -1314,6 +1313,28 @@ class Home extends BaseController
         }
     }
 
+    public function update_account_privacy()
+    {
+        $session = session();
+        if (!$session->get('isLoggedIn')) {
+            return $this->response->setStatusCode(401)->setJSON(['ok' => 0]);
+        }
+        $userId = (int) $session->get('id');
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+        $db = db_connect();
+        itanoh_ensure_account_privacy_column($db);
+        $privacy = itanoh_normalize_privacy($this->request->getPost('privacy') ?? 'public');
+        $ok = $db->query(
+            "UPDATE users SET account_privacy=".$db->escape($privacy)." WHERE user_id=".$userId
+        );
+        return $this->response->setJSON([
+            'ok' => $ok ? 1 : 0,
+            'privacy' => $privacy,
+        ]);
+    }
+
     public function peope_may_know()
     {
         $session = session();
@@ -1323,135 +1344,199 @@ class Home extends BaseController
            return redirect()->route('login');
         }
         $db = db_connect();
-        $user_id = $this->session->id;
+        $user_id = (int) $this->session->id;
         $data['detail'] = $SignupModel->where('user_id',$user_id)->first();
         $post = "SELECT * FROM notification WHERE user_id='".$user_id."' AND read_msg=0";
         $querypost = $db->query($post);
-        $count = $querypost->getNumRows();
-        if($count >= 1)
-        {
-            $data['read_msg'] = 1; //not read all
-        }
-        else
-        {
-            $data['read_msg'] = 0; //read all
-        }
-        $sql = "SELECT * FROM friend_request Where request_by='".$user_id."' OR request_to='".$user_id."'";
-        $query = $db->query($sql);
-        $result = $query->getResult();
-        foreach($result as $val)
-        {
-            $request_status = $val->request_status;
-            if($request_status == 1)
-            {
-                $frndlist = "SELECT * FROM users INNER JOIN friend_request ON users.user_id=friend_request.request_by OR users.user_id=friend_request.request_to Where friend_request.request_status='".$request_status."' AND users.account_status='1' AND users.user_id!='".$user_id."' AND (friend_request.request_to='".$user_id."' OR friend_request.request_by='".$user_id."') ORDER BY logout_time<last_logi DESC";
-                // AND users.verify_status='1'
-                $frndquery = $db->query($frndlist);
-                $resultfrnd = $frndquery->getResult();
-                if(!empty($resultfrnd))
-                {
-                    $data['friend_list'] = $resultfrnd;
-                }
-            }
-            elseif($request_status == 0)
-            {
-                // $reqquery = "SELECT * FROM users INNER JOIN friend_request ON users.user_id=friend_request.request_by Where request_status='".$request_status."' AND users.user_id!='".$user_id."' AND friend_request.request_to='".$user_id."' AND users.verify_status='1'";
-                $reqquery = "SELECT * FROM users INNER JOIN friend_request ON users.user_id=friend_request.request_by Where request_status='".$request_status."' AND users.user_id!='".$user_id."' AND friend_request.request_to='".$user_id."'";
-                $dataquery = $db->query($reqquery);
-                $resultquy = $dataquery->getResult();
-                if(!empty($resultquy))
-                {
-                    $data['friend_re'] = $resultquy;
-                }
+        $data['read_msg'] = $querypost->getNumRows() >= 1 ? 1 : 0;
 
-                $reqquery = "SELECT * FROM users INNER JOIN friend_request ON users.user_id=friend_request.request_to Where friend_request.request_status='0' AND friend_request.request_by='".$user_id."'";
-                $dataquery = $db->query($reqquery);
-                $resultquy = $dataquery->getResult();
-                if(!empty($resultquy))
-                {
-                    $data['friend_by'] = $resultquy;
-                }
-            }
-        }
-        $m_id1 = array();
-        $m_id = array();
-        $new_id = array();
-        $remove_id = array();
-        $idu = array();
-        $u_id = array();
-        $fr_id = array();
-        $fr_id1 = array();
-        $result1 = array();
+        $data['friend_list'] = $this->itanohFriendsQuery($user_id, 'list', 0, 10);
+        $data['friend_re'] = $this->itanohFriendsQuery($user_id, 'request', 0, 10);
+        $data['friend_by'] = $this->itanohFriendsQuery($user_id, 'sent', 0, 10);
+        $data['peope_may_know'] = $this->itanohFriendsQuery($user_id, 'suggest', 0, 10);
+        $data['friend_list_more'] = count($data['friend_list']) >= 10 ? 1 : 0;
+        $data['friend_re_more'] = count($data['friend_re']) >= 10 ? 1 : 0;
+        $data['friend_by_more'] = count($data['friend_by']) >= 10 ? 1 : 0;
+        $data['suggest_more'] = count($data['peope_may_know']) >= 10 ? 1 : 0;
+        $data['sidebar_friends_more'] = $data['friend_list_more'];
+        $data['friend_re_count'] = $this->itanohFriendsCount($user_id, 'request');
+        $data['page_url'] = 'friends';
 
-        $sql = "SELECT * FROM users Where user_id!='".$user_id."'";
-        $query = $db->query($sql);
-        $result = $query->getResult();
-        foreach($result as $val)
-        {
-            $idu[] = $val->user_id;
-        }
-        $u_id = array();
-        $sql = "SELECT * FROM users";
-        $query = $db->query($sql);
-        $result = $query->getResult();
-        foreach($result as $val)
-        {
-            $u_id[] = $val->user_id;
-        }
-        $check_friend = "SELECT * FROM friend_request Where request_by='".$user_id."' OR request_to='".$user_id."'";
-        $query = $db->query($check_friend);
-        $result = $query->getResult();
-        $count = $query->getNumRows();
-        if($count>0)
-        {
-            foreach($result as $status)
-            {
-                $fr_status = $status->request_status;
-                $fr_id[] .= $status->request_by;
-                $fr_id1[] .= $status->request_to;
-            }
-        }
-        if($fr_id == null && $fr_id1 == null)
-        {
-            $sql1 = "SELECT * FROM users Where user_id!='".$user_id."'";
-            $query1 = $db->query($sql1);
-            $result1[] = $query1->getResult();
-            if(!empty($result1))
-            {
-                $data['peope_may_know'] = $result1;
-            }
-        }
-        else
-        {
-            $remove_friend_list = "SELECT * FROM remove_frnd Where remove_by='".$user_id."' AND remove_status='1'";
-            $remove_friend_query = $db->query($remove_friend_list);
-            $remove_friend_result = $remove_friend_query->getResult();
-            foreach($remove_friend_result as $remove_friend_value)
-            {
-                $remove_id[] = $remove_friend_value->remove_to;
-            }
-            if($remove_id != null)
-            {
-                $m_id1 = array_merge($fr_id, $fr_id1);
-                $m_id = array_merge($remove_id,$m_id1);
-            }
-            else
-            {
-                $m_id = array_merge($fr_id, $fr_id1);
-            }
-            $new_id = array_diff($u_id,$m_id);
-            foreach($new_id as $vales)
-            {
-                $sql1 = "SELECT * FROM users Where user_id='".$vales."' AND user_id!='28'";
-                $query1 = $db->query($sql1);
-                $result1[] = $query1->getResult();
-                if(!empty($result1))
-                {
-                    $data['peope_may_know'] = $result1;
-                }
-            }
-        }
         return view('friends', $data);
+    }
+
+    public function load_more_friends()
+    {
+        $session = session();
+        if(!$session->get('isLoggedIn'))
+        {
+            return $this->response->setStatusCode(401)->setBody('');
+        }
+        $user_id = (int) $this->session->id;
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+        $type = $this->request->getGet('type') ?: 'list';
+        if (!in_array($type, ['list', 'suggest', 'request', 'sent'], true)) {
+            $type = 'list';
+        }
+        $page = max(0, (int) ($this->request->getGet('page') ?? 0));
+        $limit = 10;
+        $offset = $page * $limit;
+        $rows = $this->itanohFriendsQuery($user_id, $type, $offset, $limit + 1);
+        $more = count($rows) > $limit;
+        if ($more) {
+            array_pop($rows);
+        }
+        return view('friends_cards', [
+            'rows' => $rows,
+            'type' => $type,
+            'more' => $more ? 1 : 0,
+            'next' => $page + 1,
+            'ajax' => 1,
+        ]);
+    }
+
+    public function load_more_sidebar_friends()
+    {
+        $session = session();
+        if (!$session->get('isLoggedIn')) {
+            return $this->response->setStatusCode(401)->setBody('');
+        }
+        $user_id = (int) $this->session->id;
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+        $page = max(0, (int) ($this->request->getGet('page') ?? 0));
+        $limit = 10;
+        $offset = $page * $limit;
+        $rows = $this->itanohFriendsQuery($user_id, 'list', $offset, $limit + 1);
+        $more = count($rows) > $limit;
+        if ($more) {
+            array_pop($rows);
+        }
+        return view('friend_sidebar_rows', [
+            'friend_list' => $rows,
+            'more' => $more ? 1 : 0,
+            'next' => $page + 1,
+            'ajax' => 1,
+        ]);
+    }
+
+    public function search_sidebar_friends()
+    {
+        $session = session();
+        if (!$session->get('isLoggedIn')) {
+            return $this->response->setStatusCode(401)->setBody('');
+        }
+        $user_id = (int) $this->session->id;
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+        $keyword = trim((string) ($this->request->getGet('keyword') ?? ''));
+        if ($keyword === '') {
+            return $this->response->setBody('');
+        }
+        $db = db_connect();
+        $like = '%' . $db->escapeLikeString($keyword) . '%';
+        $sql = "SELECT DISTINCT u.user_id, u.name, u.username, u.profile_pic, u.status, u.last_logi, u.logout_time
+            FROM users u
+            INNER JOIN friend_request fr ON (
+                (fr.request_by = u.user_id AND fr.request_to = ?)
+                OR (fr.request_to = u.user_id AND fr.request_by = ?)
+            )
+            WHERE fr.request_status = 1
+            AND u.account_status = '1'
+            AND u.user_id != ?
+            AND u.name LIKE ? ESCAPE '!'
+            ORDER BY u.name ASC
+            LIMIT 50";
+        $rows = $db->query($sql, [$user_id, $user_id, $user_id, $like])->getResult();
+        return view('friend_sidebar_rows', [
+            'friend_list' => $rows,
+            'more' => 0,
+            'next' => 0,
+            'ajax' => 1,
+        ]);
+    }
+
+    private function itanohFriendsCount(int $user_id, string $type): int
+    {
+        $db = db_connect();
+        if ($type === 'request') {
+            $sql = "SELECT COUNT(DISTINCT u.user_id) AS total
+                FROM users u
+                INNER JOIN friend_request fr ON fr.request_by = u.user_id
+                WHERE fr.request_status = 0
+                AND fr.request_to = ".$user_id."
+                AND u.user_id != ".$user_id;
+            $row = $db->query($sql)->getRow();
+            return (int) ($row->total ?? 0);
+        }
+        return 0;
+    }
+
+    private function itanohFriendsQuery(int $user_id, string $type, int $offset, int $limit)
+    {
+        $db = db_connect();
+        $limit = max(1, (int) $limit);
+        $offset = max(0, (int) $offset);
+
+        if ($type === 'list') {
+            $sql = "SELECT DISTINCT u.user_id, u.name, u.username, u.profile_pic, u.status, u.last_logi, u.logout_time
+                FROM users u
+                INNER JOIN friend_request fr ON (
+                    (fr.request_by = u.user_id AND fr.request_to = ".$user_id.")
+                    OR (fr.request_to = u.user_id AND fr.request_by = ".$user_id.")
+                )
+                WHERE fr.request_status = 1
+                AND u.account_status = '1'
+                AND u.user_id != ".$user_id."
+                ORDER BY u.name ASC
+                LIMIT ".$limit." OFFSET ".$offset;
+            return $db->query($sql)->getResult();
+        }
+
+        if ($type === 'request') {
+            $sql = "SELECT DISTINCT u.user_id, u.name, u.username, u.profile_pic, u.status, u.last_logi, u.logout_time
+                FROM users u
+                INNER JOIN friend_request fr ON fr.request_by = u.user_id
+                WHERE fr.request_status = 0
+                AND fr.request_to = ".$user_id."
+                AND u.user_id != ".$user_id."
+                ORDER BY fr.id DESC
+                LIMIT ".$limit." OFFSET ".$offset;
+            return $db->query($sql)->getResult();
+        }
+
+        if ($type === 'sent') {
+            $sql = "SELECT DISTINCT u.user_id, u.name, u.username, u.profile_pic, u.status, u.last_logi, u.logout_time
+                FROM users u
+                INNER JOIN friend_request fr ON fr.request_to = u.user_id
+                WHERE fr.request_status = 0
+                AND fr.request_by = ".$user_id."
+                ORDER BY fr.id DESC
+                LIMIT ".$limit." OFFSET ".$offset;
+            return $db->query($sql)->getResult();
+        }
+
+        $sql = "SELECT u.user_id, u.name, u.username, u.profile_pic, u.status, u.last_logi, u.logout_time
+            FROM users u
+            WHERE u.user_id != ".$user_id."
+            AND u.user_id != 28
+            AND u.account_status = '1'
+            AND u.user_id NOT IN (
+                SELECT IF(fr.request_by = ".$user_id.", fr.request_to, fr.request_by)
+                FROM friend_request fr
+                WHERE fr.request_by = ".$user_id." OR fr.request_to = ".$user_id."
+            )
+            AND u.user_id NOT IN (
+                SELECT rf.remove_to FROM remove_frnd rf
+                WHERE rf.remove_by = ".$user_id." AND rf.remove_status = '1'
+            )
+            ORDER BY u.user_id DESC
+            LIMIT ".$limit." OFFSET ".$offset;
+        return $db->query($sql)->getResult();
     }
 
 
@@ -1754,28 +1839,29 @@ class Home extends BaseController
         $query = $db->query($sqlupdate);
         if(!empty($query))
         {
+            $friend_id = (int) ($friend_id ?? 0);
+            if ($friend_id < 1) {
+                echo '0';
+                return;
+            }
             $sel = "SELECT * FROM friend_request Where request_by='".$user_id."' AND request_to='".$friend_id."'";
             $query = $db->query($sel);
             $count = $query->getNumRows();
-            if($count == 1)
-            {}
-            else
+            if($count >= 1)
             {
-                $sqlupdate = "INSERT INTO friend_request(request_by,request_to) VALUES('".$user_id."','".$friend_id."')";
-                $query = $db->query($sqlupdate);
-                $sql = "INSERT INTO `notification`(`sender_id`,`user_id`,`type_of_notification`) VALUES ('".$user_id."','".$friend_id."','Friend requests')";
-                $queryPost = $db->query($sql);
-                if(!empty($query))
-                {
-                    $sql = "SELECT * FROM users";
-                    $query = $db->query($sql);
-                    $result = $query->getResult();
-                    if(!empty($result))
-                    {
-                        echo '1';
-                    }
-                }
+                echo '1';
+                return;
             }
+            $sqlupdate = "INSERT INTO friend_request(request_by,request_to) VALUES('".$user_id."','".$friend_id."')";
+            $query = $db->query($sqlupdate);
+            if(!empty($query))
+            {
+                $sql = "INSERT INTO `notification`(`sender_id`,`user_id`,`type_of_notification`) VALUES ('".$user_id."','".$friend_id."','Friend requests')";
+                $db->query($sql);
+                echo '1';
+                return;
+            }
+            echo '0';
         }
     }
 
@@ -1949,10 +2035,40 @@ class Home extends BaseController
             $data['profile_data'] = $result;
         }
         // echo "<pre>";
-        if($data['profile_data'][0]->account_status!=1)
+        if(empty($data['profile_data'][0]) || $data['profile_data'][0]->account_status!=1)
         {
             return redirect('deleted-profile');
         }
+
+        itanoh_ensure_account_privacy_column($db);
+        $profileUserId = (int) $data['profile_data'][0]->user_id;
+        $viewerId = (int) $user_id;
+        $isSelf = ($profileUserId === $viewerId);
+        $isFriend = false;
+        $isPublic = itanoh_is_account_public($data['profile_data'][0]->account_privacy ?? 'public');
+        $frRow = $db->query(
+            "SELECT request_status FROM friend_request
+             WHERE request_status=1
+               AND ((request_by=".$viewerId." AND request_to=".$profileUserId.")
+                 OR (request_to=".$viewerId." AND request_by=".$profileUserId."))
+             LIMIT 1"
+        )->getRow();
+        if (!empty($frRow)) {
+            $isFriend = true;
+        }
+        // Story on profile: self, friend, or public account (not in home tray for non-friends)
+        $canViewStory = $isSelf || $isFriend || $isPublic;
+        $hasActiveStory = false;
+        if ($canViewStory) {
+            $now = date('Y-m-d H:i:s');
+            $storyRow = $db->query(
+                "SELECT id FROM stories WHERE user_id=".$profileUserId." AND expires_at>".$db->escape($now)." LIMIT 1"
+            )->getRow();
+            $hasActiveStory = !empty($storyRow);
+        }
+        $data['profile_can_view_story'] = $canViewStory ? 1 : 0;
+        $data['profile_has_story'] = $hasActiveStory ? 1 : 0;
+        $data['profile_story_user_id'] = $profileUserId;
        
         $sql = "SELECT * FROM friend_request Where request_by='".$user_id."' OR request_to='".$user_id."'";
         $query = $db->query($sql);
@@ -2509,35 +2625,7 @@ class Home extends BaseController
                     ';
                 $message = $content;
 
-                $mail->isSMTP();  
-                $mail->SMTPDebug = 0;
-                $mail->Host         = 'smtp.gmail.com'; //smtp.google.com
-                $mail->SMTPAuth     = true;     
-                $mail->AuthType = 'LOGIN';
-                $mail->Username     = 'info.oceandegrace@gmail.com';  
-                $mail->Password     = 'sfxpyywwniiqjvxh';
-                $mail->SMTPSecure   = 'tls';  
-                $mail->Port         = 587;  
-                $mail->Subject      = $subject;
-                $mail->Body         = $message;
-                $mail->setFrom('info.oceandegrace@gmail.com', 'itanoh');
-                $mail->addAddress($email);
-                $mail->SMTPOptions = array(
-                    'ssl' => array(
-
-                        'verify_peer' => false,
-
-                        'verify_peer_name' => false,
-
-                        'allow_self_signed' => true
-
-                    )
-
-                );  
-
-                $mail->isHTML(true);      
-
-                
+                $this->configureSmtpMailer($mail, $email, $subject, $message);
 
                 if(!$mail->send()) {
 
@@ -2778,8 +2866,11 @@ class Home extends BaseController
         {
            return redirect()->route('login');
         }
+        $user_id = (int) $session->get('id');
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
         $db = db_connect();
-        $user_id = $this->session->id;
         $detail = $SignupModel->where('user_id',$user_id)->first();
         if(!empty($detail))
         {
@@ -2801,7 +2892,6 @@ class Home extends BaseController
                 
                 $sql="UPDATE users set verification_code='".$pass1."' Where user_id='".$user_id."'";
                 $query = $db->query($sql);
-                $subject = "Lien d'activation de votre compte";
                
                 $mail = new PHPMailer(true);
 
@@ -2874,27 +2964,13 @@ class Home extends BaseController
                         </html>
                         ';
                 
-                    $mail->isSMTP();
-                    $mail->Host       = 'smtp.gmail.com';
-                    $mail->SMTPAuth   = true;
-                    $mail->Username   = 'info.oceandegrace@gmail.com';
-                    $mail->Password   = 'sfxpyywwniiqjvxh'; // App password
-                    $mail->SMTPSecure = 'tls';
-                    $mail->Port       = 587;
-                
-                    $mail->setFrom('info.oceandegrace@gmail.com', 'itanoh');
-                    $mail->addAddress($email);
-                    $mail->Subject = 'Lien dactivation de votre compte';
-                    $mail->Body    = $message;
-                    $mail->AltBody = 'Veuillez activer votre compte ici :'.$url;
-                
-                    $mail->SMTPOptions = [
-                        'ssl' => [
-                            'verify_peer'       => false,
-                            'verify_peer_name'  => false,
-                            'allow_self_signed' => true,
-                        ],
-                    ];
+                    $this->configureSmtpMailer(
+                        $mail,
+                        $email,
+                        "Lien d'activation de votre compte",
+                        $message,
+                        'Veuillez activer votre compte ici : '.$url
+                    );
                 
                     if (!$mail->send()) {
                         session()->setFlashdata('error', $mail->ErrorInfo);
@@ -2946,6 +3022,49 @@ class Home extends BaseController
     function deleted_profile()
     {
         return view('deleted-profile');
+    }
+
+    /**
+     * Configure PHPMailer from .env email.* settings.
+     */
+    private function configureSmtpMailer(PHPMailer $mail, string $toEmail, string $subject, string $htmlBody, string $altBody = ''): void
+    {
+        $host = (string) (env('email.SMTPHost') ?: 'smtp.gmail.com');
+        $user = (string) (env('email.SMTPUser') ?: '');
+        $pass = (string) (env('email.SMTPPass') ?: '');
+        $port = (int) (env('email.SMTPPort') ?: 587);
+        $crypto = (string) (env('email.SMTPCrypto') ?: 'tls');
+        $fromEmail = (string) (env('email.fromEmail') ?: $user);
+        $fromName = (string) (env('email.fromName') ?: 'ITANOH');
+        $timeout = (int) (env('email.SMTPTimeout') ?: 30);
+
+        $mail->isSMTP();
+        $mail->SMTPDebug = 0;
+        $mail->Host = $host;
+        $mail->SMTPAuth = true;
+        $mail->AuthType = 'LOGIN';
+        $mail->Username = $user;
+        $mail->Password = $pass;
+        $mail->SMTPSecure = $crypto;
+        $mail->Port = $port;
+        $mail->Timeout = $timeout;
+        $mail->CharSet = 'UTF-8';
+        $mail->setFrom($fromEmail, $fromName);
+        $mail->clearAddresses();
+        $mail->addAddress($toEmail);
+        $mail->Subject = $subject;
+        $mail->Body = $htmlBody;
+        if ($altBody !== '') {
+            $mail->AltBody = $altBody;
+        }
+        $mail->isHTML(true);
+        $mail->SMTPOptions = [
+            'ssl' => [
+                'verify_peer' => false,
+                'verify_peer_name' => false,
+                'allow_self_signed' => true,
+            ],
+        ];
     }
 
 }

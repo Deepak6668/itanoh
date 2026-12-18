@@ -680,44 +680,24 @@ class VideoController extends BaseController
             $vvquery = $db->query($vvsql);
         }
         $SignupModel = model(SignupModel::class);
-        $data['viewCount'] = $vcount;
+        $viewTotal = $db->query("SELECT COUNT(*) AS total FROM video_page_view WHERE video_id='".$id."'")->getRow();
+        $data['viewCount'] = (int) ($viewTotal->total ?? 0);
         $data['detail'] = $SignupModel->where('user_id',$user_id)->first();
-        $sql = "SELECT *,video.id as id,video.video_id as Video_ID FROM video INNER JOIN video_page_like ON video.id=video_page_like.video_id WHERE video.id='".$id."'";
+        $sql = "SELECT video.*, video.id as id, video.video_id as Video_ID, video_page_like.user_id as liked_by, video_page_like.val as val FROM video LEFT JOIN video_page_like ON video.id=video_page_like.video_id AND video_page_like.user_id='".$user_id."' WHERE video.id='".$id."' LIMIT 1";
         $query = $db->query($sql);
-        $count = $query->getNumRows();
-        if($count == 0)
-        {
-            $sql1 = "SELECT * FROM video WHERE id='".$id."'";
-            $query1 = $db->query($sql1);
-            $result1 = $query1->getRow();
-            
-            $video_id = $result1->Video_ID;
-            if($video_id!="")
-            {
-                $videoDetails = $this->vimeoService->getVideo($video_id);
-                
-                if ($videoDetails) {
-                    $result1->videoUrl = $videoDetails;
-                }
-            }
-            $data['video'] = $result1;
-        }
-        else
-        {
-            $result = $query->getRow();
-            $video_id = $result->Video_ID;
-            if($video_id!="")
-            {
-                $videoDetails = $this->vimeoService->getVideo($video_id);
-                if ($videoDetails) {
-                    $result->videoUrl = $videoDetails;
-                }
+        $result = $query->getRow();
+        if ($result) {
+            $vimeoId = preg_replace('/\D/', '', (string) explode(',', (string) ($result->Video_ID ?? $result->video_id ?? ''))[0]);
+            if (strlen($vimeoId) >= 6) {
+                $result->Video_ID = $vimeoId;
             }
             $data['video'] = $result;
-            $likecheck = "SELECT user_id FROM video_page_like WHERE val=1";
+            $likecheck = "SELECT user_id FROM video_page_like WHERE video_id='".$id."' AND val=1";
             $querycheck = $db->query($likecheck);
-            $resultlike = $querycheck->getResult();
-            $data['like_data'] = $resultlike;
+            $data['like_data'] = $querycheck->getResult();
+        } else {
+            $data['video'] = (object) ['id' => 0, 'title' => '', 'description' => '', 'img' => '', 'video_id' => '', 'Video_ID' => ''];
+            $data['like_data'] = [];
         }
         $sql = "SELECT *,video_page_comment.added_date as comm_date FROM video_page_comment INNER JOIN users ON video_page_comment.user_id=users.user_id WHERE video_id='".$id."'";
         $query = $db->query($sql);
@@ -897,278 +877,119 @@ class VideoController extends BaseController
 
     }
 
-    public function add_videocomment()
-
+    private function itanohRenderVideoComment($result): string
     {
+        $date = $result->comm_date ?? '';
+        $dateShow = '';
+        if ($date !== '') {
+            $ts = strtotime($date);
+            $dateShow = date('d F', $ts) . ' at ' . date('H:i', $ts);
+        }
+        $img = !empty($result->profile_pic)
+            ? base_url() . '/' . $result->profile_pic
+            : base_url() . '/assets/images/user.jpg';
+        $name = ucwords(strtolower((string) ($result->name ?? '')));
+        $text = htmlspecialchars((string) ($result->video_text ?? ''), ENT_QUOTES, 'UTF-8');
+        $id = (int) ($result->id ?? 0);
 
-        //print_r($_POST); die;
+        return '<div class="post-body comme itanoh-vcomment" data-comment-id="'.$id.'" id="vcomment'.$id.'">'
+            . '<div class="d-flex mb-2">'
+            . '<div class="img1 me-2"><img src="'.$img.'" alt="" class="img-fluid user"></div>'
+            . '<div class="w-100"><div class="comment-text">'
+            . '<h5 class="mb-1 fs-6 fw-500">'.$name.'</h5>'
+            . '<p class="text-muted fs-11 mb-1">'.$dateShow.'</p>'
+            . '<p class="mb-0">'.$text.'</p>'
+            . '</div></div></div></div>';
+    }
 
+    public function add_videocomment()
+    {
         $session = session();
-
-        $user_id = $this->session->id;
-
-
-
-        if(!$session->get('isLoggedIn'))
-
-        {
-
-           return redirect('admin');
-
+        if (!$session->get('isLoggedIn')) {
+            return $this->response->setStatusCode(401)->setBody('');
+        }
+        $user_id = (int) $this->session->id;
+        $video_id = (int) $this->request->getPost('video_id');
+        $post_comment = trim((string) $this->request->getPost('post_comment'));
+        if ($video_id < 1 || $post_comment === '') {
+            return $this->response->setBody('');
         }
 
         $db = db_connect();
-
-
-
-        extract($_POST);
-
-
-
-
-
-        $sql = "INSERT INTO `video_page_comment`(`video_id`, `user_id`, `video_text`) VALUES ('".$video_id."','".$user_id."','".$post_comment."')";
-
-        $query = $db->query($sql);
-
-        $last_post_id = $db->insertID();
-
-        
-
-        $html_to_append = '';
-
-        $date_show = '';
-
-
-
-        if(!empty($query))
-
-        {
-
-            $sql = "SELECT *, video_page_comment.added_date as comm_date FROM video_page_comment INNER JOIN  users ON users.user_id=video_page_comment.user_id WHERE id='".$last_post_id."'";
-
-            $query = $db->query($sql);
-
-
-
-            if(!empty($query))
-
-            {
-
-                $result = $query->getRow();
-
-
-
-                $date = $result->comm_date;
-
-                $date_show .= date("d", strtotime($date));
-
-                $date_show .= " ";
-
-                $date_show .= date("F", strtotime($date));
-
-                $date_show .= " at ";
-
-                $date = strtotime($date);
-
-                $date_show .= date('H:i', $date);
-
-
-
-                if($result->profile_pic!="")
-
-                {
-
-                    $Img = base_url().'/'.$result->profile_pic;
-
-                }
-
-                else
-
-                {
-
-                    $Img = base_url().'/assets/images/user.jpg'; 
-
-                }
-
-
-
-                $html_to_append = '<div class="post-body comme" >
-
-                            <div class="d-flex mb-2" id="comment_text">
-
-                                <div class="img1 me-2">
-
-                                    <a href="">
-
-                                        <img src="'.$Img.'" alt="" class="img-fluid user">
-
-                                    </a>
-
-                                </div>   
-
-                                <div class="w-100">
-
-                                    <div class="comment-text">
-
-                                        <a href="">
-
-                                        <h5 class="mb-1 fs-6 fw-500">'.ucwords(strtolower($result->name)).'</h5>
-
-                                        </a>
-
-                                        <p class="text-muted fs-11 mb-1">
-
-                                            '.$date_show.'
-
-                                        </p>
-
-                                        <p class="mb-0">'.$result->video_text.'</p>
-
-                                        <input type="hidden" name="comment_id" class="" id="'.$result->id.'" value="'.$result->id.'">
-
-                                    </div>
-
-                                </div>
-
-                            </div>
-
-                        </div>';
-
-            }
-
-            
-
+        $db->table('video_page_comment')->insert([
+            'video_id' => $video_id,
+            'user_id' => $user_id,
+            'video_text' => $post_comment,
+        ]);
+        $last_post_id = (int) $db->insertID();
+        if ($last_post_id < 1) {
+            return $this->response->setBody('');
         }
 
-
-
-        echo $html_to_append; die;
-
+        $sql = "SELECT video_page_comment.*, video_page_comment.added_date as comm_date, users.name, users.profile_pic
+            FROM video_page_comment
+            INNER JOIN users ON users.user_id = video_page_comment.user_id
+            WHERE video_page_comment.id = ".$last_post_id." LIMIT 1";
+        $result = $db->query($sql)->getRow();
+        return $this->response->setBody($result ? $this->itanohRenderVideoComment($result) : '');
     }
 
     public function get_videopage_comment()
-
     {
-
         $session = session();
-
-        $user_id = $this->session->id;
-
-
-
-        if(!$session->get('isLoggedIn'))
-
-        {
-
-           return redirect('admin');
-
+        if (!$session->get('isLoggedIn')) {
+            return $this->response->setStatusCode(401)->setBody('');
+        }
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
         }
 
         $db = db_connect();
+        $video_id = (int) ($this->request->getPost('video_id') ?? 0);
+        $after_id = (int) ($this->request->getPost('after_id') ?? $this->request->getPost('comment_id') ?? 0);
+        $page = max(0, (int) ($this->request->getPost('page') ?? 0));
+        $limit = 10;
 
-
-
-        extract($_POST);
-
-       
-
-        $html_to_append = '';
-
-       
-
-        if($comment_id!=0)
-
-        {
-
-            $sql = "SELECT *, video_page_comment.added_date as comm_date FROM video_page_comment INNER JOIN users ON users.user_id=video_page_comment.user_id WHERE id>'".$comment_id."' AND video_id='".$video_id."' ORDER BY video_page_comment.id ASC";
-
-        }else
-
-        {
-
-            $sql = "SELECT *, video_page_comment.added_date as comm_date FROM video_page_comment INNER JOIN users ON users.user_id=video_page_comment.user_id WHERE video_id='".$video_id."' ORDER BY video_page_comment.id ASC";
-
+        if ($video_id < 1) {
+            return $this->response->setBody('');
         }
 
-            // echo $sql; die;
-
-            $query = $db->query($sql);
-
-            $results = $query->getResult();
-
-            if(!empty($results) && count($results)>0)
-
-            {
-
-                // $date_show = '';
-
-                foreach($results as $result)
-
-                {
-
-                    $date = $result->comm_date;
-
-                    $date_show = date("d", strtotime($date));
-
-                    $date_show .= " ";
-
-                    $date_show .= date("F", strtotime($date));
-
-                    $date_show .= " at ";
-
-                    $date = strtotime($date);
-
-                    $date_show .= date('H:i', $date);
-
-
-
-                    if($result->profile_pic!="")
-
-                    {
-
-                        $Img = base_url().'/'.$result->profile_pic;
-
-                    }
-
-                    else
-
-                    {
-
-                        $Img = base_url().'/assets/images/user.jpg'; 
-
-                    }
-
-                    $html_to_append .= '<div class="post-body comme">
-                                    <div class="d-flex mb-2" id="comment_text"><div class="img1 me-2">
-                                        <a href="">
-                                            <img src="'.$Img.'" alt="" class="img-fluid user">
-                                        </a>
-                                    </div>  
-                                    <div class="w-100">
-                                        <div class="comment-text">
-                                            <a href="">
-                                            <h5 class="mb-1 fs-6 fw-500">'.ucwords(strtolower($result->name)).'</h5>
-                                            </a>
-                                            <p class="text-muted fs-11 mb-1">
-                                                '.$date_show.'
-                                            </p>
-                                            <p class="mb-0">'.$result->video_text.'</p>
-
-                                            <input type="hidden" name="comment_id" class="" id="'.$result->id.'" value="'.$result->id.'">
-
-                                        </div>
-
-                                    </div></div><input type="hidden" id="'.$result->id.'"></div>';
-
-                }
-
+        // Live new comments only (after last known id)
+        if ($after_id > 0 && $this->request->getPost('mode') === 'new') {
+            $sql = "SELECT video_page_comment.*, video_page_comment.added_date as comm_date, users.name, users.profile_pic
+                FROM video_page_comment
+                INNER JOIN users ON users.user_id = video_page_comment.user_id
+                WHERE video_page_comment.video_id = ".$video_id."
+                AND video_page_comment.id > ".$after_id."
+                ORDER BY video_page_comment.id ASC
+                LIMIT 50";
+            $results = $db->query($sql)->getResult();
+            $html = '';
+            foreach ($results as $result) {
+                $html .= $this->itanohRenderVideoComment($result);
             }
+            return $this->response->setBody($html);
+        }
 
-        
+        // Paged load: 10 at a time
+        $offset = $page * $limit;
+        $sql = "SELECT video_page_comment.*, video_page_comment.added_date as comm_date, users.name, users.profile_pic
+            FROM video_page_comment
+            INNER JOIN users ON users.user_id = video_page_comment.user_id
+            WHERE video_page_comment.video_id = ".$video_id."
+            ORDER BY video_page_comment.id ASC
+            LIMIT ".($limit + 1)." OFFSET ".$offset;
+        $results = $db->query($sql)->getResult();
+        $more = count($results) > $limit;
+        if ($more) {
+            array_pop($results);
+        }
 
-        echo $html_to_append; die;
-
+        $html = '<!--itanoh-vcomments more="'.($more ? '1' : '0').'" next="'.($page + 1).'"-->';
+        foreach ($results as $result) {
+            $html .= $this->itanohRenderVideoComment($result);
+        }
+        return $this->response->setBody($html);
     }
 
     public function video_upload()

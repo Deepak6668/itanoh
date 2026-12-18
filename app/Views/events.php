@@ -1,88 +1,90 @@
-<?php include 'include/header.php';
-error_reporting(0);
-$loginId = session()->id; 
-?>
-    <div class="d-flex">
-        <?php include 'include/sidebar.php';?> 
-        <div class="content w-100">
-            <div class="container-fluid p-0">
-                <?php include 'include/verify-reminder.php';?>
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <div class="w-100 me-2">
-                        <h5 class="mb-0">Événements</h5>
-                    </div>
-                </div>
-                <div class="tab-content border-0 p-0" id="nav-tabContent">
-                    <div class="tab-pane fade active show" id="nav-g1" role="tabpanel" aria-labelledby="nav-g1-tab">
-                        <div class="row g-3">
-                        <?php if($result){ ?>
-                            <?php foreach($result as $event){ 
-                               ?>
-                                <div class="col-lg-6 col-md-6 col-sm-12 col-12">
-                                    <div class="group-boxs">
-                                        <div class="img1">
-                                            <a href="<?php echo $event->event_url; ?>" target="_blank"> 
-                                                <?php if($event->banner_img!=""){ ?>
-                                                <img src="<?php echo base_url(); ?>/<?php echo $event->banner_img; ?>" class="img-fluid w-100" alt="">
-                                            <?php }else{ ?>
-                                                <img src="<?php echo base_url(); ?>/assets/images/img1.jpg" class="img-fluid w-100" alt="">
-                                            <?php } ?>
-                                            </a>
-                                        </div>
-                                        <div class="txt">
-                                            <h5 class="fs-6 mb-1"><a href="<?php echo $event->event_url; ?>"><?php echo ucfirst($event->title); ?></a></h5>
+<?php
+include 'include/header.php';
 
-                                            <p class="text-muted mb-1 fs-13"><span><i class="fas fa-circle mx-1"></i></span> <?php echo date('d-m-Y',strtotime($event->start_date)); ?> <span><i class="fas fa-circle mx-1"></i></span> <?php echo date('d-m-Y',strtotime($event->end_date)) ?></p>
-                                            <p class="text-muted mb-1 fs-13"><span><i class="fas fa-circle mx-1"></i></span> <?php echo $event->location; ?></p>
-                                            <p>
-                                                <i class="fa fa-share" onclick="shareIcon('<?php echo $event->id; ?>')"></i>
-                                            </p>
-                                        </div>
+function itanohEventExternalUrl($url)
+{
+    $url = trim((string) $url);
+    if ($url === '') {
+        return '';
+    }
+    if (stripos($url, '/admin/') !== false) {
+        return '';
+    }
+    if (!preg_match('#^https?://#i', $url)) {
+        return '';
+    }
+    return $url;
+}
+?>
+
+<div class="d-flex itanoh-events-page">
+    <?php include 'include/sidebar.php'; ?>
+
+    <div class="content w-100">
+        <div class="container-fluid p-0 itanoh-events-wrap">
+            <?php include 'include/verify-reminder.php'; ?>
+
+            <div class="itanoh-events-head">
+                <h1>Événements</h1>
+                <p>Découvrez les prochains événements de la communauté</p>
+            </div>
+
+            <input type="hidden" class="txt_csrfname" name="<?= csrf_token() ?>" value="<?= csrf_hash() ?>" />
+
+            <div class="row g-3" id="itanohEventsList">
+                <?php if (!empty($result)) { ?>
+                    <?php foreach ($result as $event) {
+                        $detailUrl = base_url() . '/event/' . (int) $event->id;
+                        $banner = !empty($event->banner_img)
+                            ? base_url() . '/' . $event->banner_img
+                            : base_url() . '/assets/images/img1.jpg';
+                        $start = !empty($event->start_date) ? date('d M Y', strtotime($event->start_date)) : '';
+                        $end = !empty($event->end_date) ? date('d M Y', strtotime($event->end_date)) : '';
+                        $day = !empty($event->start_date) ? date('d', strtotime($event->start_date)) : '';
+                        $month = !empty($event->start_date) ? date('M', strtotime($event->start_date)) : '';
+                        ?>
+                        <div class="col-xl-6 col-lg-6 col-md-6 col-12">
+                            <article class="itanoh-event-card">
+                                <a class="itanoh-event-cover" href="<?php echo $detailUrl; ?>">
+                                    <img src="<?php echo $banner; ?>" alt="">
+                                    <?php if ($day !== '') { ?>
+                                        <span class="itanoh-event-datechip">
+                                            <strong><?php echo $day; ?></strong>
+                                            <em><?php echo $month; ?></em>
+                                        </span>
+                                    <?php } ?>
+                                </a>
+                                <div class="itanoh-event-body">
+                                    <h2><a href="<?php echo $detailUrl; ?>"><?php echo htmlspecialchars(ucfirst($event->title), ENT_QUOTES, 'UTF-8'); ?></a></h2>
+                                    <p class="itanoh-event-meta">
+                                        <span><i class="bi bi-calendar3"></i> <?php echo $start; ?><?php echo ($end && $end !== $start) ? ' – ' . $end : ''; ?></span>
+                                        <?php if (!empty($event->location)) { ?>
+                                            <span><i class="bi bi-geo-alt"></i> <?php echo htmlspecialchars($event->location, ENT_QUOTES, 'UTF-8'); ?></span>
+                                        <?php } ?>
+                                    </p>
+                                    <div class="itanoh-event-actions">
+                                        <a href="<?php echo $detailUrl; ?>" class="itanoh-event-btn">Voir les détails</a>
+                                        <button type="button" class="itanoh-event-share" onclick="shareIcon('<?php echo (int) $event->id; ?>')" aria-label="Partager">
+                                            <i class="bi bi-share"></i>
+                                        </button>
                                     </div>
                                 </div>
-                            <?php } ?>
-                        <?php }else{ ?>
-                            <div class="col-lg-12 col-md-12 col-sm-12 col-12">
-                                <?php  echo "Événement introuvable."; ?>
-                            </div>
-                            <?php
-                        } ?>
+                            </article>
                         </div>
+                    <?php } ?>
+                <?php } else { ?>
+                    <div class="col-12">
+                        <div class="itanoh-events-empty">Événement introuvable.</div>
                     </div>
-                </div>
-                
+                <?php } ?>
             </div>
         </div>
+    </div>
 
-        <div class="message-box">
+    <?php include 'friend-list.php'; ?>
+</div>
 
-            <div class="scrollbar">
-
-                <div class="inner">
-
-                    <h6 class="text-muted fw-500 mb-4 text-uppercase">Amies</h6>
-                        <div class="chatslist">
-                            <?php include('friend-list.php'); ?>
-                        </div>
-                </div>
-
-            </div>
-
-            <div class="search-box2">
-
-                <input type="text" class="form-control" placeholder="Search" fdprocessedid="7o5ggc">
-
-                <i class="fa-solid fa-search icon d-none d-lg-block"></i>
-
-            </div>
-
-        </div>
-	</div>
-
-
-    <!-- share to feed -->
 <div id="share_event" class="modal fade modal1" tabindex="-1" aria-labelledby="exampleModalLabel" aria-hidden="true">
-    <!--aria-hidden="true"-->
     <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content">
             <div class="modal-header align-items-center">
@@ -91,13 +93,13 @@ $loginId = session()->id;
             </div>
             <div class="modal-body">
                 <form method="get" id="form101" action="<?php echo base_url(); ?>/add-post" class="form form1" enctype="multipart/form-data">
-                    <input type="hidden" name="event_id" id="event_id" >
+                    <input type="hidden" name="event_id" id="event_id">
                     <input type="hidden" class="txt_csrfname" name="<?= csrf_token() ?>" value="<?= csrf_hash() ?>" />
                     <input type="hidden" class="form-control" name="user_id" id="user_id" value="<?php echo $detail['user_id']; ?>">
                     <div id="event-preview"></div>
                     <div class="mb-3">
-                        <?php $exp = explode(' ',$detail['name']);?>
-                            <textarea class="form-control" name="post_content" id="post_content101" placeholder="Qu'est-ce qui préoccupe votre esprit, <?php echo ucwords(strtolower($exp[0]));?>?" style="height: 100px;"></textarea>
+                        <?php $exp = explode(' ', $detail['name']); ?>
+                        <textarea class="form-control" name="post_content" id="post_content101" placeholder="Qu'est-ce qui préoccupe votre esprit, <?php echo ucwords(strtolower($exp[0])); ?>?" style="height: 100px;"></textarea>
                     </div>
                 </form>
             </div>
@@ -110,4 +112,4 @@ $loginId = session()->id;
     </div>
 </div>
 
-<?php include 'include/footer.php';?>
+<?php include 'include/footer.php'; ?>

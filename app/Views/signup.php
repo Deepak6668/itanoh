@@ -172,7 +172,8 @@
                                     </div>
                 
                                     <div class="mt-4 text-center">
-                                        <input type="submit" name="signup" value="S'inscrire" class="btn btn1 w-100">
+                                        <input type="submit" name="signup" id="signupSubmitBtn" value="S'inscrire" class="btn btn1 w-100">
+                                        <p class="text-muted fs-12 mb-0 mt-2 itanoh-auth-wait" id="signupWaitMsg" style="display:none;">Veuillez patienter… création du compte et envoi de l'e-mail.</p>
                                     </div>
         
                                     <div class="mt-2 text-center">
@@ -345,6 +346,8 @@
             {
                 $('#oemail-error').hide();
                 $('#opassword-error').hide();
+                var $obtn = $('#loginwithocean');
+                $obtn.addClass('disabled').css('pointer-events','none').text('Veuillez patienter…');
                 $.ajax({
                     url: "<?php echo base_url(); ?>/loginwithocean",
                     type: "POST",
@@ -354,6 +357,10 @@
                     cache: false,
                     success: function(result){
                         window.location.href= "<?php echo base_url(); ?>/home";
+                    },
+                    error: function(){
+                        $obtn.removeClass('disabled').css('pointer-events','').text('Connectez-vous avec Océan');
+                        alert("Connexion échouée. Réessayez.");
                     }
                 });
             }
@@ -364,7 +371,7 @@
             }
         });
         
-        // On form submit, populate the hidden phone_code
+        // On form submit, populate the hidden phone_code + wait state
         $('#form').submit(function () {
             if (!$(this).valid()) {
                 return false;
@@ -376,6 +383,9 @@
                 
                 let rawNumber = $('#number').val().replace(/\D/g, '');
                 $('#number').val(rawNumber);
+                var $btn = $('#signupSubmitBtn');
+                $btn.prop('disabled', true).val('Veuillez patienter…');
+                $('#signupWaitMsg').show();
                 return true; // allow form to submit
             } else {
                 const errorCode = iti.getValidationError();

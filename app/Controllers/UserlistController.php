@@ -116,7 +116,7 @@ class UserlistController extends BaseController
             if($group_id!="")
             {
                 $post->group_id=$group_id;
-                $sql3 = "SELECT * FROM groups WHERE group_id='".$group_id."'";
+                $sql3 = "SELECT * FROM `groups` WHERE group_id='".$group_id."'";
                 $query3 = $db->query($sql3);
                 $row3 = $query3->getRow();
                 $post->group_name=$row3->group_name;

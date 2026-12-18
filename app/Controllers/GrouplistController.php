@@ -36,7 +36,7 @@ class GrouplistController extends BaseController
         }
         $db = db_connect();
 
-        $sql = "SELECT *,groups.group_id as g_id FROM `groups` INNER JOIN users ON users.user_id=groups.group_admin";
+        $sql = "SELECT *,`groups`.group_id as g_id FROM `groups` INNER JOIN users ON users.user_id=`groups`.group_admin";
         $query = $db->query($sql);
         if(!empty($sql))
         {
@@ -104,7 +104,7 @@ class GrouplistController extends BaseController
         $db = db_connect();
 
         //$sql = "SELECT *,groups.group_id as g_id FROM groups INNER JOIN users ON users.user_id=groups.group_admin WHERE group_id='".$id."'";
-        $sql = "SELECT *,groups.group_id as g_id FROM `groups` INNER JOIN users ON groups.group_admin=users.user_id WHERE group_id='".$id."'";
+        $sql = "SELECT *,`groups`.group_id as g_id FROM `groups` INNER JOIN users ON `groups`.group_admin=users.user_id WHERE group_id='".$id."'";
         //echo $sql; die;
         
         $query = $db->query($sql);

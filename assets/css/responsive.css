@@ -211,8 +211,19 @@
         min-width: 80px;
         border-radius: 15px;
     }
-    .posts-box .post-img img {
+    .itanoh-home .posts-box .post-img,
+    .posts-box .post-img,
+    .itanoh-video-card {
         height: 300px;
+        max-height: 300px;
+    }
+    .itanoh-home .posts-box .post-img img,
+    .posts-box .post-img img,
+    .itanoh-video-card video,
+    .itanoh-home .posts-box .post-iframe,
+    .posts-box .post-iframe {
+        height: 300px !important;
+        max-height: 300px !important;
     }
     .product-slider .swiper-slide img {
         height: 280px;
@@ -237,13 +248,21 @@
 }
 
 @media (max-width: 480px) {
-    .posts-box .post-img img {
+    .itanoh-home .posts-box .post-img,
+    .posts-box .post-img,
+    .itanoh-video-card {
         height: 250px;
+        max-height: 250px;
+    }
+    .itanoh-home .posts-box .post-img img,
+    .posts-box .post-img img,
+    .itanoh-video-card video,
+    .itanoh-home .posts-box .post-iframe,
+    .posts-box .post-iframe {
+        height: 250px !important;
+        max-height: 250px !important;
     }
     .create-story .st-box {
         height: 220px;
-    }
-    .posts-box .post-iframe {
-        height: 240px;
     }
 }

@@ -14,6 +14,9 @@ error_reporting(0);
                             <div class="card-body">
                                 <div class="table-responsive">
                                     <input type="hidden" class="txt_csrfname" name="<?= csrf_token() ?>" value="<?= csrf_hash() ?>" />
+                                    <div id="emptycart" class="text-center py-4" style="display:none;">
+                                        <h5 class="text-muted">Le panier est vide!</h5>
+                                    </div>
                                     <?php
                                     if($cart_data == 'Cart is empty')
                                     {
@@ -22,7 +25,7 @@ error_reporting(0);
                                     else
                                     {
                                     ?>
-                                    <table class="table table-borderless table-01" style="min-width: 680px;">
+                                    <table id="cartTable" class="table table-borderless table-01" style="min-width: 680px;">
                                         <thead>
                                             <tr>
                                                 <th scope="col">Produit</th>
@@ -212,23 +215,62 @@ $('.cancel_pro').click(function () {
           type: 'post',
           data: {id:id,[csrfName]:csrfHash},
           cache: false,
-          success: function(response){
-            // alert(response);
-            if(response == 1)
-            {
-                $(pro_id).hide();
-                $('#emptycart').show();
-                $('#emptycart').text('Le panier est vide!');
+          success: function(response) {
+
+            if ($.trim(response) == '1') {
+
+                // Remove selected product row
+                $(pro_id).remove();
+
+                // Count remaining products
+                var remainingProducts = $('#cartTable tbody tr').length;
+
+                if (remainingProducts == 0) {
+
+                    // Hide payment details
+                    $('#order_detail1').hide();
+
+                    // Hide cart table
+                    $('#cartTable').hide();
+
+                    // Show empty cart message
+                    $('#emptycart')
+                        .text('Le panier est vide!')
+                        .show();
+
+                } else {
+
+                    // Cart still has products
+                    $('#order_detail1').show();
+                    $('#cartTable').show();
+                    $('#emptycart').hide();
+
+                }
+
+                // Success message
                 $('#pageMessages').show();
-                $('#addtocart'+val).hide();
-                $('#view_cart'+val).show();
-            }
-            else
-            {
+
+                $('#addtocart' + id).hide();
+                $('#view_cart' + id).show();
+
+                setTimeout(function() {
+                    $('#pageMessages').fadeOut('fast');
+                }, 3000);
+
+            } else {
+
                 $('#pageMessages1').show();
+
+                setTimeout(function() {
+                    $('#pageMessages1').fadeOut('fast');
+                }, 5000);
+
             }
-            return false;
-          },
+        },
+
+        error: function() {
+            $('#pageMessages1').show();
+        }
     });
 
     //alert(pro_id);

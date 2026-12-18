@@ -76,7 +76,8 @@
                                                         </div>
                                     
                                                         <div class="mt-4 text-center">
-                                                            <input type="submit" name="submit" value="Se connecter" class="btn btn1 w-100">
+                                                            <input type="submit" name="submit" id="loginSubmitBtn" value="Se connecter" class="btn btn1 w-100">
+                                                            <p class="text-muted fs-12 mb-0 mt-2 itanoh-auth-wait" id="loginWaitMsg" style="display:none;">Veuillez patienter… connexion en cours.</p>
                                                         </div>
                             
                                                         <div class="mt-2 text-center">
@@ -145,6 +146,12 @@
                 password: {
                     required: true,
                 }
+            },
+            submitHandler: function(form) {
+                var $btn = $('#loginSubmitBtn');
+                $btn.prop('disabled', true).val('Veuillez patienter…');
+                $('#loginWaitMsg').show();
+                form.submit();
             }
         });
 
@@ -159,6 +166,8 @@
             {
                 $('#oemail-error').hide();
                 $('#opassword-error').hide();
+                var $obtn = $('#loginwithocean');
+                $obtn.addClass('disabled').css('pointer-events','none').text('Veuillez patienter…');
                 $.ajax({
                     url: "<?php echo base_url(); ?>/loginwithocean",
                     type: "POST",
@@ -167,8 +176,11 @@
                     },
                     cache: false,
                     success: function(result){
-                        // console.log(result);
                         window.location.href= "<?php echo base_url(); ?>/home";
+                    },
+                    error: function(){
+                        $obtn.removeClass('disabled').css('pointer-events','').text('Connectez-vous avec Océan');
+                        alert("Connexion échouée. Réessayez.");
                     }
                 });
             }

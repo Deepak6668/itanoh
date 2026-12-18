@@ -56,22 +56,23 @@ error_reporting(0);?>
                                 <div class="row">
                                     <div class="col-lg-8 d-flex align-items-end flex-wrap flex-lg-nowrap justify-content-center">
                                         <div class=" me-lg-3">
+                                            <?php
+                                            $canStory = !empty($profile_can_view_story) && !empty($profile_has_story);
+                                            $storyUid = (int) ($profile_story_user_id ?? $pdata->user_id);
+                                            $picSrc = ($pdata->profile_pic == null)
+                                                ? base_url().'/assets/images/user.jpg'
+                                                : base_url().'/'.$pdata->profile_pic;
+                                            if ($canStory) {
+                                            ?>
+                                            <button type="button" class="itanoh-profile-story img1 mb-3 mb-lg-0 has-story" onclick="storyDetail('<?php echo $storyUid; ?>');" title="Voir la story" aria-label="Voir la story">
+                                                <span class="itanoh-profile-story-ring"></span>
+                                                <img src="<?php echo $picSrc; ?>" alt="" class="img-fluid">
+                                            </button>
+                                            <?php } else { ?>
                                             <div class="img1 mb-3 mb-lg-0">
-                                            <?php
-                                            if($pdata->profile_pic == null)
-                                            {
-                                            ?>
-                                                <img src="<?php echo base_url();?>/assets/images/user.jpg" alt="" class="img-fluid">
-                                            <?php
-                                            }
-                                            else
-                                            {
-                                            ?>
-                                                <img src="<?php echo base_url() . '/' . $pdata->profile_pic;?>" alt="" class="img-fluid">   
-                                            <?php
-                                            }
-                                            ?>
+                                                <img src="<?php echo $picSrc; ?>" alt="" class="img-fluid">
                                             </div>
+                                            <?php } ?>
                                         </div>
                                         <div class="w-100 protxt">
                                             <h5 class="fs-18 mb-1"><?php echo ucwords(strtolower($pdata->name));?></h5>
@@ -491,5 +492,48 @@ $("body").on("keyup", ".post_comment", function(e){
     }
 });
 
+function storyDetail(id) {
+    if (!id) { return; }
+    $.ajax({
+        url: "<?php echo base_url(); ?>/storyDetail",
+        type: 'get',
+        data: { id: id },
+        cache: false,
+        dataType: 'html',
+        beforeSend: function () {
+            $('#storyLoader').fadeIn();
+        },
+        success: function (response) {
+            $('#StorySlider2').html(response);
+            $('#storyModal').modal('show');
+        },
+        complete: function () {
+            $('#storyLoader').fadeOut();
+        }
+    });
+}
+
 </script>
+
+<div id="storyModal" class="modal fade modal1 modal-story" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered mx-auto" style="width: 300px;">
+        <div class="modal-content">
+            <div class="card-body">
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                <div class="swiper-div">
+                    <div class="swiper swiperStory2">
+                        <div class="swiper-wrapper" id="StorySlider2"></div>
+                        <div class="swiper-button-prev"></div>
+                        <div class="swiper-button-next"></div>
+                        <div class="swiper-pagination"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<div id="storyLoader" class="text-center" style="display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.35);z-index:2000;align-items:center;justify-content:center;">
+    <div class="spinner-border text-light" role="status" style="margin-top:40vh;"></div>
+</div>
+
 <?php include 'include/footer.php';?>

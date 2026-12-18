@@ -66,6 +66,10 @@
           background-size:22px;
         }
     </style>
+    <script>
+        window.ITANOH_BASE_URL = <?php echo json_encode(rtrim(base_url(), '/')); ?>;
+        var BASE_URL = window.ITANOH_BASE_URL;
+    </script>
 </head>
 <body id="body-section">
     <?php

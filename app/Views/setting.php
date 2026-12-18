@@ -71,6 +71,33 @@
                             </div>
                         </div>
 
+                        <?php
+                        $accountPrivacy = itanoh_normalize_privacy($account_privacy ?? ($detail['account_privacy'] ?? 'public'));
+                        $isPrivate = ($accountPrivacy === 'private');
+                        ?>
+                        <div class="card card1 itanoh-privacy-card mb-3">
+                            <div class="card-header">
+                                <h6 class="mb-0">Account privacy</h6>
+                            </div>
+                            <div class="card-body">
+                                <div class="itanoh-privacy-row">
+                                    <div class="itanoh-privacy-copy">
+                                        <strong id="itanohPrivacyTitle"><?php echo $isPrivate ? 'Private account' : 'Public account'; ?></strong>
+                                        <p class="mb-0 text-muted" id="itanohPrivacyHelp">
+                                            <?php echo $isPrivate
+                                                ? 'Only friends see your posts, find you in search, and open your stories. Stories stay out of non-friends’ home tray.'
+                                                : 'Anyone can see your posts and find you in search. Stories appear in friends’ home tray; others can open them from your profile.'; ?>
+                                        </p>
+                                    </div>
+                                    <label class="itanoh-privacy-switch" title="Toggle privacy">
+                                        <input type="checkbox" id="itanohPrivacyToggle" <?php echo $isPrivate ? 'checked' : ''; ?>>
+                                        <span class="itanoh-privacy-slider"></span>
+                                    </label>
+                                </div>
+                                <p class="itanoh-privacy-status mb-0 mt-2" id="itanohPrivacyStatus" aria-live="polite"></p>
+                            </div>
+                        </div>
+
                         <div class="card card1">
                             <div class="card-header">
                                 <div class="d-flex align-items-center">
@@ -254,6 +281,43 @@
         setTimeout(function() {
             $('#msg_txt').fadeOut('fast');
         }, 30000); // <-- time in milliseconds
+
+        $('#itanohPrivacyToggle').on('change', function () {
+            var $tog = $(this);
+            var makePrivate = $tog.is(':checked');
+            var privacy = makePrivate ? 'private' : 'public';
+            var csrfName = $('.txt_csrfname').attr('name') || '<?= csrf_token() ?>';
+            var csrfHash = $('.txt_csrfname').val() || '<?= csrf_hash() ?>';
+            var data = { privacy: privacy };
+            data[csrfName] = csrfHash;
+            $('#itanohPrivacyStatus').text('Saving...').removeClass('is-ok is-err');
+            $tog.prop('disabled', true);
+            $.ajax({
+                url: "<?php echo base_url(); ?>/update-account-privacy",
+                type: "POST",
+                data: data,
+                dataType: 'json',
+                cache: false
+            }).done(function (res) {
+                if (res && res.ok) {
+                    var priv = res.privacy === 'private';
+                    $('#itanohPrivacyTitle').text(priv ? 'Private account' : 'Public account');
+                    $('#itanohPrivacyHelp').text(priv
+                        ? 'Only friends see your posts, find you in search, and open your stories. Stories stay out of non-friends’ home tray.'
+                        : 'Anyone can see your posts and find you in search. Stories appear in friends’ home tray; others can open them from your profile.');
+                    $('#itanohPrivacyStatus').text('Saved').addClass('is-ok');
+                } else {
+                    $tog.prop('checked', !makePrivate);
+                    $('#itanohPrivacyStatus').text('Could not save').addClass('is-err');
+                }
+            }).fail(function () {
+                $tog.prop('checked', !makePrivate);
+                $('#itanohPrivacyStatus').text('Could not save').addClass('is-err');
+            }).always(function () {
+                $tog.prop('disabled', false);
+                setTimeout(function () { $('#itanohPrivacyStatus').text(''); }, 2500);
+            });
+        });
     });
 </script>
 <?php include 'include/footer.php';?>

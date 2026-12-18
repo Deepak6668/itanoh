@@ -1,6 +1,4 @@
 <?php
-    date_default_timezone_set('Canada/Central');
-
 	if(!empty($post) && count($post)>0)
 	{
 	    $user_profile_pic = base_url().'/assets/images/img1.jpg';
@@ -20,79 +18,8 @@
 			{
 				$profile_pic = base_url().'/'.$p->profile_pic;
 			}
-            $s = $p->post_added;
-            $time=strtotime($s);
-            $SECOND = 1;
-            $MINUTE = 60 * $SECOND;
-            $HOUR = 60 * $MINUTE;
-            $DAY = 24 * $HOUR;
-            $MONTH = 30 * $DAY;
-            $before = time() - $time;
-            $ago = '';
-            if ($before > 0 && $before < 1 * $MINUTE)
-            {
-                $ago = $before . " sec ago";
-            }
-            if ($before > 1 * $MINUTE && $before < 2 * $MINUTE)
-            {
-                $ago = "1 min ago";
-            }
-            if ($before > 2 * $MINUTE && $before < 45 * $MINUTE)
-            {
-                $ago = floor($before / 60) . " min ago";
-            }
-            if ($before > 45 * $MINUTE && $before < 90 * $MINUTE)
-            {
-                $ago = "1 hour ago";
-            }
-            if ($before > 90 * $MINUTE && $before < 24 * $HOUR)
-            {
-                $ago = floor($before / 60 / 60). " hour ago";
-            }
-            if ($before > 24 * $HOUR && $before < 48 * $HOUR)
-            {
-                $ago = "1 day ago";
-            }
-            if ($before > 48 * $HOUR && $before < 30 * $DAY)
-            {
-                $ago = floor($before / 60 / 60 / 24) . " day ago";
-            }
-            if ($before > 30 * $DAY && $before < 12 * $MONTH)
-            {
-                $months = floor($before / 60 / 60 / 24 / 30);
-                $ago = $months <= 1 ? "1 month" : $months . " month ago";
-            }
-            elseif($before > 12 * $MONTH)
-            {
-                $years = floor  ($before / 60 / 60 / 24 / 30 / 12);
-                $ago = $years <= 1 ? "1 year ago" : $years." years ago";
-            }
-            $now = new DateTime;
-                $ago = new DateTime($s);
-                $diff = $now->diff($ago);
-
-                $diff->w = floor($diff->d / 7);
-                $diff->d -= $diff->w * 7;
-
-                $string = array(
-                    'y' => 'year',
-                    'm' => 'month',
-                    'w' => 'week',
-                    'd' => 'day',
-                    'h' => 'hour',
-                    'i' => 'minute',
-                    's' => 'second',
-                );
-                foreach ($string as $k => &$v) {
-                    if ($diff->$k) {
-                        $v = $diff->$k . ' ' . $v . ($diff->$k > 1 ? 's' : '');
-                    } else {
-                        unset($string[$k]);
-                    }
-                }
-                $full = false;
-                if (!$full) $string = array_slice($string, 0, 1);
-                $ago = $string ? implode(', ', $string) . ' ago' : 'just now';
+            $ago = itanoh_time_ago($p->post_added ?? ($p->p_added ?? ''));
+            $privacyBadge = itanoh_privacy_badge_html($p->u_privacy ?? ($p->account_privacy ?? 'public'));
 
 			?>
 			<div class="col-lg-12" id="div<?php echo $p->post_id; ?>">
@@ -108,11 +35,10 @@
                             </div>
                             <div class="w-100">
                                 <h5 class="mb-1 fs-6"><a href="<?php echo base_url().'/'.$p->username; ?>"><?php echo ucfirst($p->name); ?></a></h5>
-                                <a href="#">
-                                    <p class="text-muted fs-12 mb-0">
-                                    <?php echo $ago; ?>
-                                    </p>
-                                </a>
+                                <p class="text-muted fs-12 mb-0 itanoh-post-meta">
+                                    <?php echo htmlspecialchars($ago, ENT_QUOTES, 'UTF-8'); ?>
+                                    <?php echo $privacyBadge; ?>
+                                </p>
                             </div>
                             <?php if($p->editor=='yes' || $p->admin=='yes'){ ?>
                             <div class="me-3">
@@ -240,7 +166,7 @@
                             if($coun == 1 && in_array(strtolower($extension), ['.mp4','.webm','.mov','.m4v','.ogg']))
                             {
                                 ?>
-                                <video src="<?php echo base_url().'/'.$ex[0]; ?>" controls playsinline controlslist="nodownload nofullscreen" style="width:100%;max-height:420px;background:#111;border-radius:12px;"></video>
+                                <video src="<?php echo base_url().'/'.$ex[0]; ?>" controls playsinline controlslist="nodownload nofullscreen" style="width:100%;height:380px;max-height:380px;background:#111;border-radius:12px;object-fit:contain;"></video>
                                 <?php
                             }
                             elseif($coun == 1 && $extension != '.mp4')

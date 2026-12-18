@@ -84,7 +84,7 @@ class ChatController extends BaseController
                         if($val->msg == null)
                         {}
                         else{
-                            $txt .= $tag_txt.base64_decode($val->msg).'</p>';
+                            $txt .= $tag_txt.itanoh_format_chat_msg_html($val->msg).'</p>';
                         }
                     }
                     else
@@ -285,7 +285,7 @@ class ChatController extends BaseController
                 if($val->msg == null)
                 {}
                 else{
-                $html_to_append .= $tag_txt .base64_decode($val->msg).'</p>
+                $html_to_append .= $tag_txt .itanoh_format_chat_msg_html($val->msg).'</p>
                     </div>';
                 }
             }
@@ -417,7 +417,7 @@ class ChatController extends BaseController
                         $tag_txt = '<p class="receMsg">';
                     }
 
-                    $txt = base64_decode($val->msg).'</p>';
+                    $txt = itanoh_format_chat_msg_html($val->msg).'</p>';
                     $html_to_append .= $tag_txt.$txt.'
                                     <div id="new_chat"></div>';
 
@@ -517,7 +517,7 @@ class ChatController extends BaseController
                             $tag_txt = '<div class="receMsg msgDiv" id="'.$val->id.','.$val->user_id.','.$val->receMsg.'">';
                         }
                         
-                        $html_to_append .= $tag_txt . '<p class="in mb-0" onclick="get_time_date(this)">'.base64_decode($val->msg).'</p>
+                        $html_to_append .= $tag_txt . '<div class="in mb-0" onclick="get_time_date(this)">'.itanoh_format_chat_msg_html($val->msg).'</div>
                                 </div>';
 
                     /*side chat list*/
@@ -537,16 +537,15 @@ class ChatController extends BaseController
                     }
 
                     
-                    $chat_data = '<div id="chats'.$chatdata->user_id.'"><a href="javascript:void(0)" onclick="chat_page('.$chatdata->user_id.')">
-                    <div class="chat-friend d-flex align-items-center active" id="chat_friend'.$chatdata->user_id.'">
-                        <div class="img1">
-                            <img src="'. $chatimg .'" class="img-fluid user" alt="">
-                            <i class="fa-solid fa-circle"></i></div>
-                        <div class="c-right">
-                            <p class="fw-500 mb-0 text-black">'.$chatdata->name.'</p>
-                        </div>
-                    </div>
-                    </a></div>';
+                    $chatHash = md5((string) $chatdata->user_id);
+                    $chatName = htmlspecialchars(ucwords(strtolower((string) $chatdata->name)), ENT_QUOTES, 'UTF-8');
+                    $preview = htmlspecialchars(base64_decode((string) $val->msg), ENT_QUOTES, 'UTF-8');
+                    $chat_data = '<div class="itanoh-chat-row" id="chats'.$chatdata->user_id.'" data-name="'.htmlspecialchars(strtolower((string) $chatdata->name), ENT_QUOTES, 'UTF-8').'">'
+                        .'<a href="'.base_url().'/chats/'.$chatHash.'" class="itanoh-chat-link">'
+                        .'<div class="chat-friend d-flex align-items-center active active-chat '.$chatHash.'" id="chat_friend'.$chatdata->user_id.'">'
+                        .'<div class="img1"><img src="'.$chatimg.'" class="img-fluid user" alt=""><i class="fa-solid fa-circle"></i></div>'
+                        .'<div class="c-right"><p class="itanoh-chat-name fw-500 mb-0">'.$chatName.'</p>'
+                        .'<p class="itanoh-chat-preview">'.$preview.'</p></div></div></a></div>';
                    
 
                     echo json_encode(array('html'=>$html_to_append,'chat_data'=>$chat_data));
@@ -590,28 +589,30 @@ class ChatController extends BaseController
         {
            return view('login');
         }
-        $PostModel = model(PostModel::class);
 
         $db = db_connect();
-        $user_id = $this->session->id;
+        $user_id = (int) $this->session->id;
 
         $data['chat_user_id'] = $code;
         
-        if($code!=null)
-        {
-            $update_msg_read = "UPDATE readed_msg SET status='1' WHERE receiver='".$user_id."' AND md5(sender)='".$code."'";
-
-            $update_msg_read_query = $db->query($update_msg_read);
+        if ($code != null) {
+            $safeCode = preg_replace('/[^a-f0-9]/i', '', (string) $code);
+            if ($safeCode !== '') {
+                $db->query("UPDATE readed_msg SET status='1' WHERE receiver='".$user_id."' AND md5(sender)='".$safeCode."'");
+            }
         }
        
         $data['detail'] = $SignupModel->where('user_id',$user_id)->first();
 
-        /*friend list*/
-        $sql = "SELECT * FROM friend_request Where request_by='".$user_id."' OR request_to='".$user_id."'";
-        $query = $db->query($sql);
-        $result = $query->getResult();
-       /*friend list*/
-        $data['friend_list'] = get_friend_list(); //helper function
+        $all = get_friend_list();
+        if (!is_array($all)) {
+            $all = [];
+        }
+        $limit = 15;
+        $data['chat_list_more'] = count($all) > $limit ? 1 : 0;
+        $data['friend_list'] = array_slice($all, 0, $limit);
+        $data['page_url'] = 'chats';
+
         $sql = "SELECT * FROM cart WHERE user_id='".$user_id."' AND status='0'";
         $query = $db->query($sql);
         $count = $query->getNumRows();
@@ -623,9 +624,70 @@ class ChatController extends BaseController
         return view('chats',$data);
     }
 
+    public function load_more_chat_list()
+    {
+        $session = session();
+        if (!$session->get('isLoggedIn')) {
+            return $this->response->setStatusCode(401)->setBody('');
+        }
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+        $page = max(0, (int) ($this->request->getGet('page') ?? 0));
+        $limit = 15;
+        $offset = $page * $limit;
+        $all = get_friend_list();
+        if (!is_array($all)) {
+            $all = [];
+        }
+        $slice = array_slice($all, $offset, $limit + 1);
+        $more = count($slice) > $limit;
+        if ($more) {
+            array_pop($slice);
+        }
+        return view('chat_list_rows', [
+            'rows' => $slice,
+            'more' => $more ? 1 : 0,
+            'next' => $page + 1,
+            'ajax' => 1,
+            'activeCode' => (string) ($this->request->getGet('code') ?? ''),
+        ]);
+    }
+
+    public function search_chat_friends()
+    {
+        $session = session();
+        if (!$session->get('isLoggedIn')) {
+            return $this->response->setStatusCode(401)->setBody('');
+        }
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+        $keyword = trim((string) ($this->request->getGet('keyword') ?? ''));
+        $all = get_friend_list();
+        if (!is_array($all)) {
+            $all = [];
+        }
+        if ($keyword !== '') {
+            $q = mb_strtolower($keyword);
+            $all = array_values(array_filter($all, static function ($row) use ($q) {
+                return strpos(mb_strtolower((string) ($row->name ?? '')), $q) !== false;
+            }));
+        }
+        $all = array_slice($all, 0, 30);
+        return view('chat_list_rows', [
+            'rows' => $all,
+            'more' => 0,
+            'next' => 0,
+            'ajax' => 1,
+            'activeCode' => (string) ($this->request->getGet('code') ?? ''),
+        ]);
+    }
+
     public function chat_list()
     {
         extract($_GET);
+        $code = $code ?? 0;
         $session = session();
         if(!$session->get('isLoggedIn'))
         {
@@ -702,7 +764,7 @@ class ChatController extends BaseController
                                 $result11 = $query11->getRow(); 
                                 if($result11->msg!="")
                                 {
-                                    $lastmsg = base64_decode($result11->msg);
+                                    $lastmsg = itanoh_format_chat_msg_preview($result11->msg);
                                 }
                                 if($result11->img!="")
                                 {
@@ -723,7 +785,7 @@ class ChatController extends BaseController
                                 
                                     if($result14->msg!="")
                                     {
-                                        $lastmsg = base64_decode($result14->msg);
+                                        $lastmsg = itanoh_format_chat_msg_preview($result14->msg);
                                     }
                                     if($result14->img!="")
                                     {
@@ -777,57 +839,18 @@ class ChatController extends BaseController
                 }
             }
         }*/
-         $html = '';
-        $friend_list = get_friend_list(); //helper function
-        if(!empty($friend_list))
-        {
-            foreach($friend_list as $val1)
-            {
-                
-                $c = "";
-                if(($code!=0) && (md5($val1->user_id)==$code))
-                {
-                    $c = 'active-chat active';
-                }
-                if($val1->profile_pic == null)
-                {
-                    $img = base_url().'/assets/images/user.jpg';
-                }
-                else
-                {
-                    $img = base_url().'/'.$val1->profile_pic;
-                }
-                $k = '';
-                if($val1->login_status == 'Active')
-                {
-                   $k ='<i class="fa-solid fa-circle"></i>';
-                }
-                    
-                    
-                $mcount = "";
-                if(isset($val1->unread_msg) && $val1->unread_msg!=0){ 
-                    $mcount = '<span class="badge bg-info">'.$val1->unread_msg.'</span>';
-                }
-                $html .= '<div id="chats'.$val1->user_id.'">
-                    <a href="'.base_url().'/chats/'.md5($val1->user_id).'" >
-                    <input type="hidden" class="txt_csrfname" name="'.csrf_token().'" value="'. csrf_hash().'" />
-                    <div class="chat-friend d-flex align-items-center '.md5($val1->user_id).' '.$c.'" id="chat_friend'.$val1->user_id.'">
-                        <div class="img1">
-                            <img src="'.$img.'" class="img-fluid user" alt=""> 
-                            '.$k.'      
-                        </div>
-                        <div class="c-right"><p class="fw-500 mb-0 text-black">'.ucwords(strtolower($val1->name)).' '.$mcount.'</p><p>'.$val1->lastmsg.'</p></div>
-                    </div>
-                    </a>
-                </div>';
-                    
-            }
+        $all = get_friend_list();
+        if (!is_array($all)) {
+            $all = [];
         }
-        else
-        {
-            $html .= "No Friend!";
-        }      
-        echo $html;
+        $slice = array_slice($all, 0, 15);
+        return view('chat_list_rows', [
+            'rows' => $slice,
+            'more' => count($all) > 15 ? 1 : 0,
+            'next' => 1,
+            'ajax' => 0,
+            'activeCode' => (!empty($code) && $code != '0') ? (string) $code : '',
+        ]);
     }
 
     public function chat_page()
@@ -894,7 +917,7 @@ class ChatController extends BaseController
             {
                 if($val->msg != '')
                 {
-                   $html_to_append .= $tag_txt . '<p class="in mb-0" onclick="get_time_date(this)">'.base64_decode($val->msg).'</p>
+                   $html_to_append .= $tag_txt . '<div class="in mb-0" onclick="get_time_date(this)">'.itanoh_format_chat_msg_html($val->msg).'</div>
                    <br>
                         <span class="date_time" id="date'.$val->id.'">'.date('d-m-Y H:i',strtotime($val->submit_date)).'</span>
                     </div>';
@@ -937,11 +960,14 @@ class ChatController extends BaseController
         $db = db_connect();
         $user_id = $this->session->id;
         extract($_GET);
-        $id = explode('chat_friend', $id);
-        $id = $id[1];
+        $code = preg_replace('/[^a-f0-9]/i', '', (string) ($code ?? ''));
         $sqlUser = "SELECT * FROM users WHERE md5(user_id)='".$code."'";
         $queryUser = $db->query($sqlUser);
         $resultUser = $queryUser->getRow();
+        if (empty($resultUser)) {
+            echo json_encode(['html' => '', 'id' => 0, 'profile' => '']);
+            return;
+        }
         $id = $resultUser->user_id;
         $sql1 = "DELETE FROM readed_msg Where receiver='".$user_id."' AND sender='".$id."'";
         $query1 = $db->query($sql1);
@@ -978,83 +1004,78 @@ class ChatController extends BaseController
                 </div>
             </div>
         <div class="card-body pb-0 scrollbar">';
-        // $sql = "SELECT messge.submit_date as submit_date,messge.id as id,messge.sender_id as sender_id,name,user_id,username,profile_pic,msg,chats.sender_id as sendMsg, chats.receiver_id as receMsg,img, chats.receiver_id as receiver_id FROM chats INNER JOIN messge ON chats.id=messge.chat_id INNER JOIN users ON chats.receiver_id=users.user_id WHERE (chats.sender_id='".$id."' AND chats.receiver_id='".$user_id."') OR (chats.sender_id='".$user_id."' AND chats.receiver_id='".$id."') GROUP BY messge.id ORDER BY messge.id DESC limit 10";
-        $sql = "SELECT messge.submit_date as submit_date,messge.id as id,messge.sender_id as sender_id,name,user_id,username,profile_pic,msg,chats.sender_id as sendMsg, chats.receiver_id as receMsg,img, chats.receiver_id as receiver_id FROM chats INNER JOIN messge ON chats.id=messge.chat_id INNER JOIN users ON chats.receiver_id=users.user_id WHERE (chats.sender_id='".$id."' AND chats.receiver_id='".$user_id."') OR (chats.sender_id='".$user_id."' AND chats.receiver_id='".$id."') GROUP BY messge.id ORDER BY messge.id DESC limit 10";
+        $sql = "SELECT messge.submit_date as submit_date, messge.id as id, messge.sender_id as sender_id, msg, img, chats.receiver_id as receiver_id
+            FROM chats
+            INNER JOIN messge ON chats.id = messge.chat_id
+            WHERE (chats.sender_id='".$id."' AND chats.receiver_id='".$user_id."')
+               OR (chats.sender_id='".$user_id."' AND chats.receiver_id='".$id."')
+            ORDER BY messge.id DESC
+            LIMIT 10";
         $query = $db->query($sql);
         $result = $query->getResult();
         $result = array_reverse($result);
-        if(!empty($result) && count($result)>0)
-        {
-            foreach($result as $val)
-            {
-                if($val->sendMsg == $user_id)
-                {
-                    $tag_txt = '<div class="sendMsg msgDiv" id="'.$val->id.','.$val->sender_id.','.$val->receiver_id.'">';
+        if (!empty($result)) {
+            foreach ($result as $val) {
+                $isMine = ((int) $val->sender_id === (int) $user_id);
+                $tag_txt = $isMine
+                    ? '<div class="sendMsg msgDiv" id="'.$val->id.','.$val->sender_id.','.$val->receiver_id.'">'
+                    : '<div class="receMsg msgDiv" id="'.$val->id.','.$val->sender_id.','.$val->receiver_id.'">';
+
+                if (!empty($val->img)) {
+                    $html_to_append .= $tag_txt
+                        . '<p class="in mb-0" id="msg'.$val->id.'" onclick="get_time_date(this)"><img src="'.base_url().'/'.base64_decode($val->img).'" class="img-fluid"></p><br>'
+                        . '<span class="date_time" id="date'.$val->id.'">'.date('d-m-Y H:i', strtotime($val->submit_date)).'</span></div>';
+                } elseif ($val->msg != '') {
+                    $html_to_append .= $tag_txt
+                        . '<div class="in mb-0" id="msg'.$val->id.'" onclick="get_time_date(this)">'.itanoh_format_chat_msg_html($val->msg).'</div><br>'
+                        . '<span class="date_time" id="date'.$val->id.'">'.date('d-m-Y H:i', strtotime($val->submit_date)).'</span></div>';
                 }
-                elseif($val->receMsg == $user_id)
-                {
-                    $tag_txt = '<div class="receMsg msgDiv" id="'.$val->id.','.$val->sender_id.','.$val->receiver_id.'">';
-                }
-    
-                if($val->img == null)
-                {
-                    if($val->msg != "")
-                    {
-                        $ids = "'".$val->id.",".$val->sender_id.",".$val->receiver_id."'";
-                        $idss = $val->id.",".$val->sender_id.",".$val->receiver_id;
-    
-                        if($val->img!="")
-                        {
-                            $html_to_append .= $tag_txt . '<p class="in mb-0" id="msg'.$val->id.'" onclick="get_time_date(this)"><img src="'.base_url().'/'.base64_decode($val->img).' class="img-fluid"></p><br><span class="date_time" id="date'.$val->id.'">'.date('d-m-Y H:i',strtotime($val->submit_date)).'</span></div>';
-                        }
-                        else
-                        {
-                            $html_to_append .= $tag_txt . '<p class="in mb-0" id="msg'.$val->id.'" onclick="get_time_date(this)">'.base64_decode($val->msg).'</p><br><span class="date_time" id="date'.$val->id.'">'.date('d-m-Y H:i',strtotime($val->submit_date)).'</span></div>';
-                        }
-                    }
-                }
-                else
-                {
-                    $ids = "'".$val->id.",".$val->sender_id.",".$val->receiver_id."'";
-                    $idss = $val->id.",".$val->sender_id.",".$val->receiver_id;
-                    $html_to_append .= $tag_txt . '<p class="in mb-0" id="msg'.$val->id.'" onclick="get_time_date(this)"><img src="'.base_url().'/'.base64_decode($val->img).'" class="img-fluid"></p><br>
-                            <span class="date_time" id="date'.$val->id.'">'.date('d-m-Y H:i',strtotime($val->submit_date)).'</span>
-                        </div>';
-                }
-            
             }
         }
         
         
-        $html_to_append .='</div></div></div>';
+        $html_to_append .= '</div>';
 
-        $profile = '<div class="img1">
-                    
-                    <img src="'.$img.'" class="img-fluid img1" alt="">
-
-                    <div class="text-center">
-
-                        <h5 class="fs-18 mb-1">'.$resultUser->name.'</h5>
-                        <p class="text-muted">'.$resultUser->username.'</p>
-                        <hr class="hr1">
-                        <div>
-                            <a href="'.base_url().'/'.$resultUser->username.'" class="btn btn1 mx-1 mt-2">Profile</a>
-              </div>          </div>
-                    </div>
-                </div>';
-        echo json_encode(array('html'=>$html_to_append,'profile'=>$profile,'id'=>$id));
+        $safeName = htmlspecialchars(ucwords(strtolower((string) $resultUser->name)), ENT_QUOTES, 'UTF-8');
+        $safeUser = htmlspecialchars((string) ($resultUser->username ?? ''), ENT_QUOTES, 'UTF-8');
+        $profileUrl = base_url() . '/' . rawurlencode((string) ($resultUser->username ?? ''));
+        $profile = '<div class="itanoh-chat-side-profile">'
+            . '<div class="itanoh-chat-side-avatar"><img src="'.$img.'" alt=""></div>'
+            . '<h5 class="itanoh-chat-side-name">'.$safeName.'</h5>'
+            . ($safeUser !== '' ? '<p class="itanoh-chat-side-user">@'.$safeUser.'</p>' : '')
+            . '<a href="'.$profileUrl.'" class="btn btn1 itanoh-chat-side-btn">Profil</a>'
+            . '</div>';
+        echo json_encode([
+            'html' => $html_to_append,
+            'profile' => $profile,
+            'id' => $id,
+            'has_more' => count($result) >= 10 ? 1 : 0,
+        ]);
     }
     
     public function load_old_messages()
     {
         $db = db_connect();
         $session = session();
-        $chat_user_id = $this->request->getGet('code');
-        $last_msg_id = $this->request->getGet('last_msg_id');
-    
-        $current_user_id = $session->get('id');
-        
-        // $sql = "SELECT messge.submit_date as submit_date,messge.id as id,messge.sender_id as sender_id,name,user_id,username,profile_pic,msg,chats.sender_id as sendMsg, chats.receiver_id as receMsg,img, chats.receiver_id as receiver_id FROM chats INNER JOIN messge ON chats.id=messge.chat_id INNER JOIN users ON chats.receiver_id=users.user_id WHERE messge.id<'".$last_msg_id."' AND (md5(chats.sender_id)='".$chat_user_id."' AND chats.receiver_id='".$current_user_id."') OR (chats.sender_id='".$current_user_id."' AND md5(chats.receiver_id)='".$chat_user_id."') GROUP BY messge.id ORDER BY messge.id DESC limit 10";
+        if (!$session->get('isLoggedIn')) {
+            return $this->response->setStatusCode(401)->setJSON(['html' => '', 'has_more' => 0]);
+        }
+        if (session_status() === PHP_SESSION_ACTIVE) {
+            session_write_close();
+        }
+
+        $chat_user_id = preg_replace('/[^a-f0-9]/i', '', (string) ($this->request->getGet('code') ?? ''));
+        $last_msg_raw = (string) ($this->request->getGet('last_msg_id') ?? '0');
+        if (strpos($last_msg_raw, ',') !== false) {
+            $last_msg_raw = explode(',', $last_msg_raw)[0];
+        }
+        $last_msg_id = (int) $last_msg_raw;
+        $current_user_id = (int) $session->get('id');
+
+        if ($chat_user_id === '' || $last_msg_id < 1) {
+            return $this->response->setJSON(['html' => '', 'has_more' => 0]);
+        }
+
         $sql = "SELECT 
             messge.submit_date as submit_date,
             messge.id as id,
@@ -1072,25 +1093,30 @@ class ChatController extends BaseController
         INNER JOIN messge ON chats.id = messge.chat_id 
         INNER JOIN users ON users.user_id = messge.sender_id
         WHERE 
-            messge.id < '".$last_msg_id."' 
+            messge.id < ".$last_msg_id." 
             AND (
                 (md5(chats.sender_id) = '".$chat_user_id."' AND chats.receiver_id = '".$current_user_id."') 
                 OR 
                 (chats.sender_id = '".$current_user_id."' AND md5(chats.receiver_id) = '".$chat_user_id."')
             )
         ORDER BY messge.id DESC 
-        LIMIT 10
+        LIMIT 11
         ";
 
         $query = $db->query($sql);
         $messages = $query->getResult();
-        
-        // Reverse so old messages show on top
+        $hasMore = count($messages) > 10;
+        if ($hasMore) {
+            array_pop($messages);
+        }
         $messages = array_reverse($messages);
-    
-        $html = view('msg_list', ['result' => $messages,'user_id'=>$current_user_id]);
-    
-        return $this->response->setJSON(['html' => $html]);
+
+        $html = view('msg_list', ['result' => $messages, 'user_id' => $current_user_id]);
+
+        return $this->response->setJSON([
+            'html' => $html,
+            'has_more' => $hasMore ? 1 : 0,
+        ]);
     }
 
 
@@ -1266,7 +1292,7 @@ class ChatController extends BaseController
                                 $html .= '<div class="receMsg msgDiv" id="'.$iid.'"><p class="in mb-0" onclick="get_time_date(this)"><img src="'.base_url().'/'.base64_decode($val->img).'" class="img-fluid"></p><br><span class="date_time" id="date'.$val->id.'">'.date('d-m-Y H:i',strtotime($val->submit_date)).'</span></div>';
                             }else
                             {
-                                $html .= '<div class="receMsg msgDiv" id="'.$iid.'"><p class="in mb-0" onclick="get_time_date(this)">'.base64_decode($val->msg).'</p><br><span class="date_time" id="date'.$val->id.'">'.date('d-m-Y H:i',strtotime($val->submit_date)).'</span></div>';
+                                $html .= '<div class="receMsg msgDiv" id="'.$iid.'"><div class="in mb-0" onclick="get_time_date(this)">'.itanoh_format_chat_msg_html($val->msg).'</div><br><span class="date_time" id="date'.$val->id.'">'.date('d-m-Y H:i',strtotime($val->submit_date)).'</span></div>';
                             }
     
                             $m_id = $val->id;
@@ -1287,16 +1313,17 @@ class ChatController extends BaseController
                                  $active = '<i class="fa-solid fa-circle"></i>';
                             }
                            
-                            $chat_data = '<div id="chats'.$val->sender_id.'"><a href="javascript:void(0)" onclick="chat_page('.$val->sender_id.')">
-                            <div class="chat-friend d-flex align-items-center active" id="chat_friend'.$val->sender_id.'">
-                                <div class="img1">
-                                    <img src="'. $chatimg .'" class="img-fluid user" alt="">
-                                    '.$active.'</div>
-                                <div class="c-right">
-                                    <p class="fw-500 mb-0 text-black">'.$val->name.'</p>
-                                </div>
-                            </div>
-                            </a></div>';
+                            $chatHash = md5((string) $val->sender_id);
+                            $chatName = htmlspecialchars(ucwords(strtolower((string) $val->name)), ENT_QUOTES, 'UTF-8');
+                            $preview = $val->img != ''
+                                ? '<i class="fa-solid fa-image"></i> Image'
+                                : itanoh_format_chat_msg_preview((string) $val->msg);
+                            $chat_data = '<div class="itanoh-chat-row" id="chats'.$val->sender_id.'" data-name="'.htmlspecialchars(strtolower((string) $val->name), ENT_QUOTES, 'UTF-8').'">'
+                                .'<a href="'.base_url().'/chats/'.$chatHash.'" class="itanoh-chat-link">'
+                                .'<div class="chat-friend d-flex align-items-center active active-chat '.$chatHash.' has-unread" id="chat_friend'.$val->sender_id.'">'
+                                .'<div class="img1"><img src="'.$chatimg.'" class="img-fluid user" alt="">'.$active.'</div>'
+                                .'<div class="c-right"><p class="itanoh-chat-name fw-500 mb-0">'.$chatName.'</p>'
+                                .'<p class="itanoh-chat-preview">'.$preview.'</p></div></div></a></div>';
                         }
                     }
                 }

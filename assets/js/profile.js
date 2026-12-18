@@ -1,4 +1,19 @@
-   var BASE_URL = "https://itanoh.com/";
+   var BASE_URL = (window.ITANOH_BASE_URL || window.BASE_URL || "").replace(/\/$/, "");
+    function itanohCsrfPair() {
+        var $el = $('.txt_csrfname').first();
+        return {
+            name: $el.attr('name') || 'csrf_test_name',
+            hash: $el.val() || ''
+        };
+    }
+    function itanohUploadBusy($btn, on) {
+        if (!$btn || !$btn.length) { return; }
+        if (on) {
+            $btn.addClass('is-uploading').css('pointer-events', 'none').attr('aria-busy', 'true');
+        } else {
+            $btn.removeClass('is-uploading').css('pointer-events', '').removeAttr('aria-busy');
+        }
+    }
     $(document).ready(function () {
         $("#from").datepicker();
         $("#to").datepicker();
@@ -76,34 +91,30 @@
                 const formatted=iti.getNumber(intlTelInputUtils.numberFormat.NATIONAL);
                 const cleaned = formatted.replace(/\D/g, '');
                 $('#number').val(cleaned);
+                var $saveBtn = $('#form1').find('input[type="submit"], button[type="submit"]').first();
+                var oldSave = $saveBtn.val() || $saveBtn.text();
+                $saveBtn.prop('disabled', true);
+                if ($saveBtn.is('input')) { $saveBtn.val('Veuillez patienter…'); }
+                else { $saveBtn.text('Veuillez patienter…'); }
+                toastr.options.positionClass = 'toast-bottom-right';
+                toastr.info('', 'Enregistrement du profil…');
                 $.ajax({
-                    url: BASE_URL+"/profile", 
-                    type: "post",             
+                    url: BASE_URL+"/profile",
+                    type: "post",
                     data: $('#form1').serialize(),
-                    // dataType: "json",
-                    cache: false,             
-                    processData: false,      
+                    cache: false,
                     success: function(html) {
-                        console.log(html);
-                        $('#ufullname').text(html.name);
-                        $('#uphone').text(html.phone);
-                        $('#uplace').text(html.place);
-                        $('#ucurrentplace').text(html.current_place);
-                        $('#ustatus').text(html.status);
-                        $('#uaddress').text(html.address);
-
-                        $('#name').val(html.name);
-                        $('#place_lives').val(html.place);
-                        $('#number').val(html.phone);
-                        $('#current_place').val(html.current_place);
-                        $('#m_status').val(html.status);
-                        $('#address').val(html.address);
-
-                        $('#form1')[0].reset();
                         $('#myModal').modal('hide');
-                        toastr.options.positionClass='toast-bottom-right';
-                        toastr.success("",'Detail successfully updated.');
+                        toastr.success('', 'Profil mis à jour.');
                         location.reload();
+                    },
+                    error: function() {
+                        toastr.error('', 'Échec de la mise à jour. Réessayez.');
+                    },
+                    complete: function() {
+                        $saveBtn.prop('disabled', false);
+                        if ($saveBtn.is('input')) { $saveBtn.val(oldSave); }
+                        else { $saveBtn.text(oldSave); }
                     }
                 });
                 return false;
@@ -239,76 +250,91 @@
             },
         });
         $("#profilePic").change(function() {
-            var fd = new FormData();
             var files = $('#profilePic')[0].files;
-            var csrfName = $('.txt_csrfname').attr('name'); 
-            var csrfHash = $('.txt_csrfname').val();
-            fd.append([csrfName],csrfHash);
-            if(files.length > 0 )
-            {
-               fd.append('file',files[0]);
-               $.ajax({
-                  url: BASE_URL+'/profile-pic',
-                  type: 'post',
-                  data: fd,
-                  contentType: false,
-                  processData: false,
-                  success: function(response){
-                     if(response != 0){
-                        $("#pro_img").attr("src","");
-                        $("#pro_img").attr("src",response);
-                        $("#pro_img1").attr("src","");
-                        $("#pro_img1").attr("src",response);
-                        $("#pro_img2").attr("src","");
-                        $("#pro_img2").attr("src",response);
-                        toastr.options.positionClass='toast-bottom-right';
-                        toastr.success("",'Profile pic successfully updated.');
-                     }else{
-                        alert('file not uploaded');
-                     }
-                  },
-               });
+            if (!files.length) {
+                toastr.options.positionClass = 'toast-bottom-right';
+                toastr.error('', 'Veuillez sélectionner une image.');
+                return;
             }
-            else
-            {
-               alert("Please select a file.");
-            }
+            var fd = new FormData();
+            var csrf = itanohCsrfPair();
+            fd.append(csrf.name, csrf.hash);
+            fd.append('file', files[0]);
+            var $cam = $('#profilePic').closest('form').find('a.edit');
+            itanohUploadBusy($cam, true);
+            toastr.options.positionClass = 'toast-bottom-right';
+            toastr.info('', 'Téléversement de la photo de profil…');
+            $.ajax({
+                url: BASE_URL + '/profile-pic',
+                type: 'post',
+                data: fd,
+                contentType: false,
+                processData: false,
+                success: function(response) {
+                    var url = String(response || '').trim();
+                    if (url && url !== '0' && url.indexOf('http') === 0) {
+                        $("#pro_img, #pro_img1, #pro_img2").attr("src", url);
+                        toastr.success('', 'Photo de profil mise à jour.');
+                    } else {
+                        toastr.error('', 'Échec du téléversement. Réessayez.');
+                    }
+                },
+                error: function() {
+                    toastr.error('', 'Échec du téléversement. Réessayez.');
+                },
+                complete: function() {
+                    itanohUploadBusy($cam, false);
+                    $('#profilePic').val('');
+                }
+            });
         });
 
         $("#cover_img1").hide();
         $("#coverPic").change(function() {
-            var fd = new FormData();
             var files = $('#coverPic')[0].files;
-            var csrfName = $('.txt_csrfname').attr('name'); 
-            var csrfHash = $('.txt_csrfname').val();
-            fd.append([csrfName],csrfHash);
-            if(files.length > 0 )
-            {
-               fd.append('file',files[0]);
-               $.ajax({
-                  url: BASE_URL+'/cover-pic',
-                  type: 'post',
-                  data: fd,
-                  contentType: false,
-                  processData: false,
-                  success: function(response){
-                     if(response != 0){
+            if (!files.length) {
+                toastr.options.positionClass = 'toast-bottom-right';
+                toastr.error('', 'Veuillez sélectionner une image.');
+                return;
+            }
+            var fd = new FormData();
+            var csrf = itanohCsrfPair();
+            fd.append(csrf.name, csrf.hash);
+            fd.append('file', files[0]);
+            var $cam = $('a.edit').filter(function(){ return $(this).attr('onclick') === 'cverpic();'; }).first();
+            if (!$cam.length) { $cam = $('.cover-image a.edit').first(); }
+            itanohUploadBusy($cam, true);
+            toastr.options.positionClass = 'toast-bottom-right';
+            toastr.info('', 'Téléversement de la photo de couverture…');
+            $.ajax({
+                url: BASE_URL + '/cover-pic',
+                type: 'post',
+                data: fd,
+                contentType: false,
+                processData: false,
+                success: function(response) {
+                    var url = String(response || '').trim();
+                    if (url && url !== '0' && url.indexOf('http') === 0) {
                         $("#dummy_pro").hide();
                         $("#cover_img").hide();
-                        $("#cover_img1").show();
-                        $("#cover_img1").attr("src",response); 
-                         toastr.options.positionClass='toast-bottom-right';
-                        toastr.success("",'Cover pic successfully updated.');
-                     }else{
-                        alert('file not uploaded');
-                     }
-                  },
-               });
-            }
-            else
-            {
-               alert("Please select a file.");
-            }
+                        $("#cover_img1").show().attr("src", url);
+                        if ($("#cover_img").length) {
+                            $("#cover_img").attr("src", url).show();
+                            $("#cover_img1").hide();
+                        }
+                        toastr.success('', 'Photo de couverture mise à jour.');
+                    } else {
+                        toastr.error('', 'Échec du téléversement. Réessayez.');
+                    }
+                },
+                error: function() {
+                    toastr.error('', 'Échec du téléversement. Réessayez.');
+                },
+                complete: function() {
+                    itanohUploadBusy($cam, false);
+                    $('#coverPic').val('');
+                }
+            });
         });
         
         // Fetch states when country changes

@@ -57,7 +57,7 @@
                                 $result11 = $query11->getRow(); 
                                 if($result11->msg!="")
                                 {
-                                    $lastmsg = base64_decode($result11->msg);
+                                    $lastmsg = itanoh_format_chat_msg_preview($result11->msg);
                                 }
                                 if($result11->img!="")
                                 {
@@ -84,7 +84,7 @@
     	                            {
     	                            	if($result14->msg!="")
     		                            {
-    		                                $lastmsg = base64_decode($result14->msg);
+    		                                $lastmsg = itanoh_format_chat_msg_preview($result14->msg);
     		                            }
     		                            if($result14->img!="")
     		                            {
@@ -176,7 +176,7 @@
                 if (!empty($res->img)) {
                     $lastmsg = '<i class="fa-solid fa-image"></i> Image';
                 } elseif (!empty($res->msg)) {
-                    $lastmsg = base64_decode($res->msg);
+                    $lastmsg = itanoh_format_chat_msg_preview($res->msg);
                 }
     
                 $res->unread_msg = $unreadCount;

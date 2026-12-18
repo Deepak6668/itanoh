@@ -48,7 +48,7 @@ class Email extends BaseConfig
     /**
      * SMTP Timeout (in seconds)
      */
-    public int $SMTPTimeout = 5;
+    public int $SMTPTimeout = 30;
 
     /**
      * Enable persistent SMTP connections
@@ -59,6 +59,22 @@ class Email extends BaseConfig
      * SMTP Encryption. Either tls or ssl
      */
     public string $SMTPCrypto = 'tls';
+
+    public function __construct()
+    {
+        parent::__construct();
+        $this->protocol = (string) (env('email.protocol') ?: $this->protocol);
+        $this->SMTPHost = (string) (env('email.SMTPHost') ?: $this->SMTPHost);
+        $this->SMTPUser = (string) (env('email.SMTPUser') ?: $this->SMTPUser);
+        $this->SMTPPass = (string) (env('email.SMTPPass') ?: $this->SMTPPass);
+        $this->SMTPPort = (int) (env('email.SMTPPort') ?: $this->SMTPPort);
+        $this->SMTPTimeout = (int) (env('email.SMTPTimeout') ?: $this->SMTPTimeout);
+        $this->SMTPCrypto = (string) (env('email.SMTPCrypto') ?: $this->SMTPCrypto);
+        $this->fromEmail = (string) (env('email.fromEmail') ?: $this->fromEmail);
+        $this->fromName = (string) (env('email.fromName') ?: $this->fromName);
+        $this->mailType = (string) (env('email.mailType') ?: $this->mailType);
+        $this->charset = (string) (env('email.charset') ?: $this->charset);
+    }
 
     /**
      * Enable word-wrap

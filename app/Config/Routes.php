@@ -125,6 +125,14 @@ $routes->post('submit-text-story',[StoryController::class,'submit_text_story']);
 $routes->get('get-story',[StoryController::class,'get_story']);
 $routes->get('view-story/(:any)',[StoryController::class,'view_story']);
 $routes->get('storyDetail',[StoryController::class,'storyDetail']);
+$routes->post('add-story-reaction',[StoryController::class,'add_story_reaction']);
+$routes->post('add-story-comment',[StoryController::class,'add_story_comment']);
+$routes->post('post-story-comment',[StoryController::class,'post_story_comment']);
+$routes->post('send-story-to-friends',[StoryController::class,'send_story_to_friends']);
+$routes->get('story-live-comments',[StoryController::class,'story_live_comments']);
+$routes->get('story-comments',[StoryController::class,'story_comments']);
+$routes->post('delete-story-comment',[StoryController::class,'delete_story_comment']);
+$routes->post('add-story-comment-reaction',[StoryController::class,'add_story_comment_reaction']);
 $routes->get('story-view',[StoryController::class,'story_view']);
 $routes->get('deleteStoryById',[StoryController::class,'deleteStoryById']);
 
@@ -182,11 +190,16 @@ $routes->get('setting',[Home::class,'setting']);
 
 $routes->post('setting',[Home::class,'updatesetting']);
 
+$routes->post('update-account-privacy',[Home::class,'update_account_privacy']);
+
 
 
 $routes->post('checksetting',[Home::class,'checkpassword']);
 
 $routes->get('friends',[Home::class,'peope_may_know']);
+$routes->get('load_more_friends',[Home::class,'load_more_friends']);
+$routes->get('load_more_sidebar_friends',[Home::class,'load_more_sidebar_friends']);
+$routes->get('search_sidebar_friends',[Home::class,'search_sidebar_friends']);
 
 $routes->get('friend-list',[Home::class,'friend_list']);
 
@@ -230,6 +243,8 @@ $routes->get('share-event',[PostController::class,'share_event']);
 $routes->get('notify',[PostController::class,'notify']);
 
 $routes->post('add-like',[PostController::class,'add_like']);
+$routes->post('get-post-likes',[PostController::class,'get_post_likes']);
+$routes->get('get-post-likes',[PostController::class,'get_post_likes']);
 
 $routes->post('delete-img',[PostController::class,'delete_img']);
 
@@ -274,6 +289,8 @@ $routes->get('get-new-msg-notification',[ChatController::class,'get_new_msg_noti
 $routes->get('chats',[ChatController::class,'all_chats']);
 
 $routes->get('chats/(:any)',[ChatController::class,'all_chats']);
+$routes->get('load_more_chat_list',[ChatController::class,'load_more_chat_list']);
+$routes->get('search_chat_friends',[ChatController::class,'search_chat_friends']);
 
 $routes->get('chat-list',[ChatController::class,'chat_list']);
 
@@ -290,6 +307,9 @@ $routes->get('user-chat',[ChatController::class,'user_chat']);
 $routes->post('chat-image',[ChatController::class,'chat_image']);
 
 $routes->get('comment_from_ajax',[CommentController::class,'comment_from_ajax']);
+$routes->post('add-comment-reaction',[CommentController::class,'add_comment_reaction']);
+$routes->post('delete-comment',[CommentController::class,'delete_comment']);
+$routes->get('mention-friends',[CommentController::class,'mention_friends']);
 
 $routes->get('msg-notification',[ChatController::class,'msg_notification']);
 
@@ -298,7 +318,7 @@ $routes->get('get-msg-time-date',[ChatController::class,'get_msg_time_date']);
 
 
 $routes->get('events',[EventsController::class,'index']);
-
+$routes->get('event/(:num)',[EventsController::class,'event_page']);
 $routes->get('get-event-detail',[EventsController::class,'detail']);
 
 

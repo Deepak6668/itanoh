@@ -58,7 +58,8 @@
                             </div>
         
                             <div class="mt-4 text-center">
-                                <input type="submit" name="submit" value="Soumettre" class="btn btn1">
+                                <input type="submit" name="submit" id="forgotSubmitBtn" value="Soumettre" class="btn btn1">
+                                <p class="text-muted fs-12 mb-0 mt-2" id="forgotWaitMsg" style="display:none;">Veuillez patienter… envoi de l'e-mail en cours.</p>
                             </div>
                         </form>
                     </div>
@@ -75,10 +76,13 @@
                 email: {
                     required: true,
                     email: true
-                },
-                password: {
-                    required: true,
                 }
+            },
+            submitHandler: function(form) {
+                var $btn = $('#forgotSubmitBtn');
+                $btn.prop('disabled', true).val('Veuillez patienter…');
+                $('#forgotWaitMsg').show();
+                form.submit();
             }
         });
 
