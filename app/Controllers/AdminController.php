@@ -451,29 +451,7 @@ class AdminController extends BaseController
 
         }
 
-        $db = db_connect();
-
-
-
-        $sql = "SELECT customer_order.id as o_id,shipping_status,shipping_cost,transaction_id,discounted_price,title,pro_img,product.id as p_id,customer_order_item.price as o_price,customer_order_item.quantity as qty,customer_order.status as p_status FROM product INNER JOIN customer_order_item ON product.id=customer_order_item.product_id  INNER JOIN customer_order ON customer_order_item.order_id=customer_order.id WHERE customer_order.transaction_id!=''";
-
-        $query = $db->query($sql);
-
-
-
-        if(!empty($sql))
-
-        {
-
-            $result = $query->getResult();
-
-
-
-            $data['order_detail'] = $result;
-
-        }
-
-
+        $data['orders'] = itanoh_orders_with_details("customer_order.status='1'");
 
         return view('admin/customer-orders',$data);
 
@@ -499,13 +477,16 @@ class AdminController extends BaseController
 
         $db = db_connect();
 
+        $o_id = (int) $this->request->getPost('o_id');
+        $shipping_status = trim((string) $this->request->getPost('shipping_status'));
+        $allowed = ['Shipped', 'Delivered'];
 
+        if ($o_id <= 0 || !in_array($shipping_status, $allowed, true)) {
+            echo "0";
+            return;
+        }
 
-        extract($_POST);
-
-
-
-        $sql = "UPDATE customer_order SET shipping_status='".$shipping_status."' Where id='".$o_id."'";
+        $sql = "UPDATE customer_order SET shipping_status='".$db->escapeString($shipping_status)."' Where id='".$o_id."'";
 
         $query = $db->query($sql);
 

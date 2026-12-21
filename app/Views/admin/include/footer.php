@@ -45,3 +45,10 @@
           });
         </script>
     <?php endif; ?>
+    <?php if (session()->getFlashdata('error_message') !== NULL) : ?>
+        <script type="text/javascript">
+          swal("<?php echo session()->getFlashdata('error_message'); ?>", {
+            icon: "error",
+          });
+        </script>
+    <?php endif; ?>

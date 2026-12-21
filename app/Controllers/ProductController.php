@@ -201,7 +201,8 @@ class ProductController extends BaseController
         }
         
 
-        $sql = "INSERT INTO `product`(`cat_id`, `title`,`pro_img`, `description`, `price`, `discounted_price`, `quantity`,`status`) VALUES ('".$cat_id."','".$title."','".$pro_imgpath1."','".$description."','".$price."','".$discounted_price."','".$quantity."','1')";
+        itanoh_ensure_marketplace_schema();
+        $sql = "INSERT INTO `product`(`seller_id`, `seller_type`, `cat_id`, `title`,`pro_img`, `description`, `price`, `discounted_price`, `quantity`,`status`,`approval_status`) VALUES ('0','admin','".$db->escapeString($cat_id)."','".$db->escapeString($title)."','".$db->escapeString($pro_imgpath1)."','".$db->escapeString($description)."','".$db->escapeString($price)."','".$db->escapeString($discounted_price)."','".$db->escapeString($quantity)."','1','approved')";
         $query = $db->query($sql);
         if(!empty($query))
         {
@@ -270,23 +271,47 @@ class ProductController extends BaseController
 
     public function delete_product_img()
     {
-        extract($_GET);
-        $db = db_connect();
-        $sql = "SELECT * FROM product WHERE id='".$id."'";
-        $query = $db->query($sql);
-        if(!empty($query))
+        $session = session();
+        if(!$session->get('isLoggedInAdmin'))
         {
-            $result = $query->getRow();
-            $ex = explode(',',$result->pro_img);
-            if (($key = array_search($img, $ex)) !== false) {
-                unset($ex[$key]);
-                unlink($img);
-            }
-            $imgs = implode(',',$ex);
-            $sql = "UPDATE `product` SET `pro_img`='".$imgs."' WHERE id='".$id."'";
-            $query1 = $db->query($sql);
+            echo '0';
+            die;
         }
+
+        $id = (int) $this->request->getGet('id');
+        $img = trim((string) $this->request->getGet('img'));
+        if ($id < 1 || $img === '' || strpos($img, '..') !== false || strpos($img, 'product_pic/') !== 0) {
+            echo '0';
+            die;
+        }
+
+        $db = db_connect();
+        $result = $db->query("SELECT * FROM product WHERE id='".$id."'")->getRow();
+        if (empty($result) || empty($result->pro_img)) {
+            echo '0';
+            die;
+        }
+
+        $ex = array_values(array_filter(array_map('trim', explode(',', (string) $result->pro_img)), static function ($value) {
+            return $value !== '';
+        }));
+        $key = array_search($img, $ex, true);
+        if ($key === false) {
+            echo '0';
+            die;
+        }
+
+        unset($ex[$key]);
+        $imgs = implode(',', $ex);
+        $db->query("UPDATE `product` SET `pro_img`='".$db->escapeString($imgs)."' WHERE id='".$id."'");
+
+        $filePath = FCPATH . str_replace(['/', '\\'], DIRECTORY_SEPARATOR, $img);
+        if (is_file($filePath)) {
+            @unlink($filePath);
+        }
+
         echo '1';
+        die;
     }
     public function update_product()
     {
@@ -325,15 +350,16 @@ class ProductController extends BaseController
                 $pro_imgpath = '';
             }
             $files = $this->request->getFiles();
-            // $pro_imgpath = '';
-            foreach($files['pro_img'] as $imgs)
-            {            
-                if($imgs->isValid() && ! $imgs->hasMoved())
-                {
-                    $imageName = time().$imgs->getRandomName();
-                    if($imgs->move('product_pic/',$imageName))
+            if (!empty($files['pro_img']) && is_array($files['pro_img'])) {
+                foreach($files['pro_img'] as $imgs)
+                {            
+                    if($imgs->isValid() && ! $imgs->hasMoved())
                     {
-                        $pro_imgpath .= 'product_pic/' . $imageName . ',';
+                        $imageName = time().$imgs->getRandomName();
+                        if($imgs->move('product_pic/',$imageName))
+                        {
+                            $pro_imgpath .= 'product_pic/' . $imageName . ',';
+                        }
                     }
                 }
             }
@@ -393,14 +419,15 @@ class ProductController extends BaseController
 
         if(!$session->get('isLoggedIn'))
         {
-           return redirect('admin');
+           return redirect('login');
         }
         $db = db_connect();
+        itanoh_ensure_marketplace_schema();
 
         $SignupModel = model(SignupModel::class);
         $data['detail'] = $SignupModel->where('user_id',$user_id)->first();
 
-        $sql = "SELECT * FROM product WHERE status='1' ORDER BY id DESC";
+        $sql = "SELECT * FROM product WHERE status='1' AND (approval_status='approved' OR approval_status='' OR approval_status IS NULL) ORDER BY id DESC";
         $query = $db->query($sql);
         if(!empty($query))
         {
@@ -418,20 +445,19 @@ class ProductController extends BaseController
 
         if(!$session->get('isLoggedIn'))
         {
-           return redirect('admin');
+           return redirect('login');
         }
         $db = db_connect();
+        itanoh_ensure_marketplace_schema();
 
         $SignupModel = model(SignupModel::class);
         $data['detail'] = $SignupModel->where('user_id',$user_id)->first();
 
-        $sql = "SELECT * FROM product WHERE status='1' AND id='".$id."'";
+        $sql = "SELECT * FROM product WHERE status='1' AND (approval_status='approved' OR approval_status='' OR approval_status IS NULL) AND id='".$db->escapeString($id)."'";
         $query = $db->query($sql);
-        if(!empty($query))
-        {
-            $result = $query->getRow();
-
-            $data['product_list'] = $result;
+        $data['product_list'] = !empty($query) ? $query->getRow() : null;
+        if (empty($data['product_list'])) {
+            return redirect('marketplace');
         }
         return view('product',$data);
     }
@@ -442,16 +468,20 @@ class ProductController extends BaseController
 
         if(!$session->get('isLoggedIn'))
         {
-           return redirect('admin');
+           return redirect('login');
         }
         $db = db_connect();
+        itanoh_refresh_cart_prices($user_id);
 
         //$cart_data = '';
 
         $SignupModel = model(SignupModel::class);
         $data['detail'] = $SignupModel->where('user_id',$user_id)->first();
+        if (empty($data['detail']) || !is_array($data['detail'])) {
+            $data['detail'] = ['profile_pic' => null, 'name' => 'Utilisateur', 'user_id' => $user_id];
+        }
 
-        $sql = "SELECT * FROM product INNER JOIN cart ON product.id=cart.product_id WHERE cart.status='0' AND product.status='1' AND user_id='".$user_id."'";
+        $sql = "SELECT * FROM product INNER JOIN cart ON product.id=cart.product_id WHERE cart.status='0' AND product.status='1' AND user_id='".$db->escapeString($user_id)."'";
         $query = $db->query($sql);
 
         $count = $query->getNumRows();
@@ -476,79 +506,45 @@ class ProductController extends BaseController
 
         if(!$session->get('isLoggedIn'))
         {
-           return redirect('admin');
+           echo "0"; die;
         }
         $db = db_connect();
+        itanoh_ensure_marketplace_schema();
 
-        $SignupModel = model(SignupModel::class);
-        $data['detail'] = $SignupModel->where('user_id',$user_id)->first();
+        $id = (int) $this->request->getPost('id');
+        $quantity = max(1, (int) $this->request->getPost('quantity'));
+        $user_id = (int) $user_id;
 
-        extract($_POST);
-
-        $total_price = '';
-
-        $sql = "SELECT * FROM product WHERE id='".$id."'";
-        $query = $db->query($sql);
-        $count = $query->getNumRows();
-        if($count == 1)
-        {
-           $sql = "SELECT * FROM cart WHERE product_id='".$id."' AND user_id='".$user_id."' AND status='0'";
-           $query = $db->query($sql);
-           $count = $query->getNumRows();
-           if($count == 0)
-           {
-                $total_price = $quantity*$price;
-                $sql = "INSERT INTO `cart`(`product_id`, `user_id`, `quantity`, `price`, `total_price`, `status`) VALUES ('".$id."','".$user_id."','".$quantity."','".$price."','".$total_price."','0')";
-                $query = $db->query($sql);
-                if(!empty($query))
-                {
-                    echo "1"; die;
-                }
-                else
-                {
-                    echo "0"; die;
-                }
-           }
-           else
-           {
-                $totq = '';
-                $totp = '';
-
-                $sql = "SELECT * FROM cart WHERE product_id='".$id."' AND user_id='".$user_id."'";
-                $query = $db->query($sql);
-                
-                $result = $query->getRow();
-
-                $totq = $result->quantity+$quantity;
-                $totp = $result->total_price+$price;
-
-                $sql = "UPDATE `cart` SET `quantity`='".$totq."',`total_price`='".$totp."',`status`='0' WHERE product_id='".$id."' AND user_id='".$user_id."'";
-                $query = $db->query($sql);
-                if(!empty($query))
-                {
-                    echo "1"; die;
-                }
-                else
-                {
-                    echo "0"; die;
-                }
-           }
-        }
-        else
-        {
-            echo "0";
+        $product = $db->query("SELECT * FROM product WHERE id='".$id."' AND status='1' AND (approval_status='approved' OR approval_status='' OR approval_status IS NULL)")->getRow();
+        if (empty($product)) {
+            echo "0"; die;
         }
 
-        $sql = "SELECT * FROM live_stream WHERE live_status='live' AND live_status_button='1'";
-        $query = $db->query($sql);
-        $count = $query->getNumRows();
-        if($count > 0)
-        {
-            $live_status = 1;
-            $data['live_status'] = 1;
+        $stock = (int) $product->quantity;
+        $unit = itanoh_product_unit_price($product);
+        if ($stock <= 0) {
+            echo "0"; die;
         }
 
-        return view('cart',$data);
+        $cart = $db->query("SELECT * FROM cart WHERE product_id='".$id."' AND user_id='".$user_id."' AND status='0'")->getRow();
+        if (empty($cart)) {
+            if ($quantity > $stock) {
+                $quantity = $stock;
+            }
+            $total_price = round($unit * $quantity, 2);
+            $ok = $db->query("INSERT INTO `cart`(`product_id`, `user_id`, `quantity`, `price`, `total_price`, `status`) VALUES ('".$id."','".$user_id."','".$quantity."','".$unit."','".$total_price."','0')");
+            echo !empty($ok) ? "1" : "0";
+            die;
+        }
+
+        $totq = (int) $cart->quantity + $quantity;
+        if ($totq > $stock) {
+            $totq = $stock;
+        }
+        $totp = round($unit * $totq, 2);
+        $ok = $db->query("UPDATE `cart` SET `quantity`='".$totq."',`price`='".$unit."',`total_price`='".$totp."',`status`='0' WHERE id='".(int)$cart->id."'");
+        echo !empty($ok) ? "1" : "0";
+        die;
     }
     public function remove_cart()
     {
@@ -557,7 +553,7 @@ class ProductController extends BaseController
 
         if(!$session->get('isLoggedIn'))
         {
-           return redirect('admin');
+           echo "0"; die;
         }
         $db = db_connect();
 
@@ -566,7 +562,7 @@ class ProductController extends BaseController
 
         extract($_POST);
         
-        $sql = "DELETE FROM `cart` WHERE product_id='".$id."' AND user_id='".$user_id."'";
+        $sql = "DELETE FROM `cart` WHERE product_id='".$db->escapeString($id)."' AND user_id='".$db->escapeString($user_id)."' AND status='0'";
         $query = $db->query($sql);
         if(!empty($query))
         {
@@ -582,29 +578,32 @@ class ProductController extends BaseController
     public function update_cart()
     {
         $session = session();
-        $user_id = $this->session->id;
+        $user_id = (int) $this->session->id;
 
         if(!$session->get('isLoggedIn'))
         {
-           return redirect('admin');
+           echo "0"; die;
         }
         $db = db_connect();
 
-        $SignupModel = model(SignupModel::class);
-        $data['detail'] = $SignupModel->where('user_id',$user_id)->first();
+        $id = (int) $this->request->getPost('id');
+        $quantity = max(1, (int) $this->request->getPost('quantity'));
 
-        extract($_POST);
-
-        $sql = "UPDATE `cart` SET `quantity`='".$quantity."',`total_price`='".$tot_price."',`status`='0' WHERE product_id='".$id."' AND user_id='".$user_id."'";
-        $query = $db->query($sql);
-        if(!empty($query))
-        {
-            echo "1"; die;
-        }
-        else
-        {
+        $product = $db->query("SELECT * FROM product WHERE id='".$id."' AND status='1'")->getRow();
+        if (empty($product)) {
             echo "0"; die;
         }
+
+        $stock = (int) $product->quantity;
+        if ($stock > 0 && $quantity > $stock) {
+            $quantity = $stock;
+        }
+
+        $unit = itanoh_product_unit_price($product);
+        $tot_price = round($unit * $quantity, 2);
+        $query = $db->query("UPDATE `cart` SET `quantity`='".$quantity."',`price`='".$unit."',`total_price`='".$tot_price."',`status`='0' WHERE product_id='".$id."' AND user_id='".$user_id."' AND status='0'");
+        echo !empty($query) ? "1" : "0";
+        die;
     }
     public function checkout()
     {
@@ -613,101 +612,94 @@ class ProductController extends BaseController
 
         if(!$session->get('isLoggedIn'))
         {
-           return redirect('admin');
+           return redirect('login');
         }
         $db = db_connect();
+        itanoh_refresh_cart_prices($user_id);
 
         $SignupModel = model(SignupModel::class);
         $data['detail'] = $SignupModel->where('user_id',$user_id)->first();
 
-        $sql = "SELECT SUM(total_price) as price FROM cart WHERE user_id='".$user_id."' AND status='0'";
-        $query = $db->query($sql);
-        $count = $query->getNumRows();
-        if($count != 0)
-        {
-            $result = $query->getRow();
-            $data['checkout_total'] = $result->price; 
-        }
+        $data['checkout_total'] = itanoh_cart_subtotal($user_id);
 
-        $sql1 = "SELECT * FROM product INNER JOIN cart ON product.id=cart.product_id WHERE cart.status='0' AND product.status='1' AND user_id='".$user_id."'";
+        $sql1 = "SELECT * FROM product INNER JOIN cart ON product.id=cart.product_id WHERE cart.status='0' AND product.status='1' AND user_id='".$db->escapeString($user_id)."'";
         $query1 = $db->query($sql1);
-
-        $count1 = $query1->getNumRows();
+        $count1 = $query1 ? $query1->getNumRows() : 0;
 
         if($count1 != 0)
         {
-            $result1 = $query1->getResult();
-            $data['cart_data'] = $result1;
+            $data['cart_data'] = $query1->getResult();
         }
-        elseif($count == 0)
+        else
         {
             $data['cart_data'] = 'Cart is empty';
         }
 
-        $sql1 = "SELECT * FROM countries";
+        $sql1 = "SELECT * FROM countries ORDER BY Name ASC";
         $query1 = $db->query($sql1);
-        $result = $query1->getResult();
-
-        $data['country_list'] = $result;
+        $data['country_list'] = $query1 ? $query1->getResult() : [];
         return view('checkout',$data);
     }
     public function save_order()
     {
-        //print_r($_POST); die;
         $session = session();
-        $user_id = $this->session->id;
+        $user_id = (int) $this->session->id;
 
         if(!$session->get('isLoggedIn'))
         {
-           return redirect('admin');
+           echo json_encode(['ok' => 0, 'message' => 'Please login']);
+           die;
         }
         $db = db_connect();
+        itanoh_refresh_cart_prices($user_id);
 
-        $SignupModel = model(SignupModel::class);
-        $data['detail'] = $SignupModel->where('user_id',$user_id)->first();
+        $first_name = trim((string) $this->request->getPost('first_name'));
+        $last_name = trim((string) $this->request->getPost('last_name'));
+        $email = trim((string) $this->request->getPost('email'));
+        $phone = trim((string) $this->request->getPost('phone'));
+        $address = trim((string) $this->request->getPost('address'));
+        $postal_code = trim((string) $this->request->getPost('postal_code'));
+        $country = (int) $this->request->getPost('country');
+        $state = (int) $this->request->getPost('state');
+        $city = (int) $this->request->getPost('city');
 
-        extract($_POST);
+        if ($first_name === '' || $last_name === '' || $email === '' || $phone === '' || $address === '' || $postal_code === '' || $country <= 0) {
+            echo json_encode(['ok' => 0, 'message' => 'Please fill all required fields']);
+            die;
+        }
 
-        $sql = "INSERT INTO `customer_order`(`customer_id`, `first_name`, `last_name`, `email`, `phone`, `address`, `postal_code`, `country`, `state`, `city`,`total_amount`, `shipping_cost`, `status`) VALUES ('".$user_id."','".$first_name."','".$last_name."','".$email."','".$phone."','".$address."','".$postal_code."','".$country."','".$state."','".$city."','".$tot_am."','".$shipping_cost."','0')";
+        $cartItems = $db->query("SELECT * FROM cart WHERE user_id='".$user_id."' AND status='0'")->getResult();
+        if (empty($cartItems)) {
+            echo json_encode(['ok' => 0, 'message' => 'Cart is empty']);
+            die;
+        }
+
+        $subtotal = itanoh_cart_subtotal($user_id);
+        $shipping_cost = itanoh_cart_shipping_amount($user_id, $country);
+        $tot_am = round($subtotal + $shipping_cost, 2);
+
+        $pending = $db->query("SELECT id FROM customer_order WHERE customer_id='".$user_id."' AND status='0'")->getResult();
+        foreach ($pending as $old) {
+            $db->query("DELETE FROM customer_order_item WHERE order_id='".(int)$old->id."'");
+            $db->query("DELETE FROM customer_order WHERE id='".(int)$old->id."' AND customer_id='".$user_id."' AND status='0'");
+        }
+
+        itanoh_ensure_order_date_schema();
+        $sql = "INSERT INTO `customer_order`(`customer_id`, `first_name`, `last_name`, `email`, `phone`, `address`, `postal_code`, `country`, `state`, `city`,`total_amount`, `shipping_cost`, `status`, `transaction_id`, `placed_at`) VALUES ('".$user_id."','".$db->escapeString($first_name)."','".$db->escapeString($last_name)."','".$db->escapeString($email)."','".$db->escapeString($phone)."','".$db->escapeString($address)."','".$db->escapeString($postal_code)."','".$country."','".$state."','".$city."','".$tot_am."','".$shipping_cost."','0','', NOW())";
         $query = $db->query($sql);
         $last_post_id = $db->insertID();
-        if(!empty($query))
-        {
-            $sql1 = "SELECT * FROM cart WHERE user_id='".$user_id."' AND status='0'";
-            $query1 = $db->query($sql1);
-            $count1 = $query1->getNumRows();
 
-            if($count1 != 0)
-            {
-                $result = $query1->getResult();
-                foreach($result as $val)
-                {
-                    $sql = "INSERT INTO `customer_order_item`(`product_id`, `user_id`, `order_id`, `quantity`, `price`) VALUES ('".$val->product_id."','".$val->user_id."','".$last_post_id."','".$val->quantity."','".$val->price."')";
-                    $query = $db->query($sql);
-                    if(!empty($sql))
-                    {
-                        /*$sql = "UPDATE cart SET status='0' WHERE user_id='".$user_id."' AND product_id='".$val->product_id."'";
-                        $query = $db->query($sql);
-                        if(!empty($query))
-                        {
-                            //return view('checkout');
-                            echo "1";
-                        }
-                        else
-                        {
-                            echo "0";
-                        }*/
-                    }
-                    else
-                    {
-                        echo "0";
-                    }
-                }
-                
-            }
-
-            // return redirect('stripe');
+        if (empty($query) || empty($last_post_id)) {
+            echo json_encode(['ok' => 0, 'message' => 'Order could not be saved']);
+            die;
         }
+
+        foreach ($cartItems as $val) {
+            $db->query("INSERT INTO `customer_order_item`(`product_id`, `user_id`, `order_id`, `quantity`, `price`) VALUES ('".(int)$val->product_id."','".$user_id."','".(int)$last_post_id."','".(int)$val->quantity."','".$db->escapeString($val->price)."')");
+        }
+
+        echo json_encode(['ok' => 1, 'order_id' => (int) $last_post_id, 'total' => $tot_am, 'shipping' => $shipping_cost]);
+        die;
     }
     public function get_state()
     {
@@ -716,84 +708,28 @@ class ProductController extends BaseController
 
         if(!$session->get('isLoggedIn'))
         {
-           return redirect('admin');
+           echo json_encode(['html' => '<option value="0">Sélectionner la région</option>', 'amount' => 0]);
+           die;
         }
         $db = db_connect();
 
-        $SignupModel = model(SignupModel::class);
-        $data['detail'] = $SignupModel->where('user_id',$user_id)->first();
-
-        extract($_POST);
-         
-        $sql1 = "SELECT * FROM cart WHERE user_id='".$user_id."' AND status=0";
-
-        $query1 = $db->query($sql1);
-        $result1 = $query1->getResult();
-        foreach($result1 as $val)
-        {
-            $sql = "SELECT * FROM shipping WHERE country_id='".$id."' AND product_id='".$val->product_id."'";
-            
-            $query = $db->query($sql);
-            $count = $query->getNumRows();
-
-            if($count != 0)
-            {
-                $result = $query->getRow();
-
-                $amount = $result->amount;
-            }
-            else
-            {
-                $sql = "SELECT * FROM shipping WHERE country_id='0' AND product_id='0' AND category_id='0' AND amount!='' AND (free_shipping!='1' OR free_shipping!='0') AND status='1'";
-            
-                $query = $db->query($sql);
-                $count = $query->getNumRows();
-                if($count != 0)
-                {
-                    $result = $query->getRow();
-
-                    $amount = $result->amount;
-                }
-                else
-                {
-                    $sql = "SELECT * FROM shipping WHERE country_id='0' AND product_id='0' AND category_id='0' AND amount='' AND free_shipping='1' AND status='1'";
-                    
-                    $query = $db->query($sql);
-                    $count = $query->getNumRows();
-                    if($count != 0)
-                    {
-                        $result = $query->getRow();
-
-                        $amount = '0';
-                    }
-                    elseif($count == 0)
-                    {
-                        $amount = '0';
-                    }
-                }
-            }
-        }
-
+        $id = (int) $this->request->getPost('id');
+        $amount = itanoh_cart_shipping_amount($user_id, $id);
 
         $html_to_aapend = '';
-        $html_to_aapend .= '<option value="0">Select State</option>';
+        $html_to_aapend .= '<option value="0">Sélectionner la région</option>';
 
         $sql = "SELECT * FROM states WHERE country_id='".$id."'";
         $query = $db->query($sql);
-        $result = $query->getResult();
+        $result = $query ? $query->getResult() : [];
 
         foreach($result as $list)
         {
-            $html_to_aapend .= '<option value="'.$list->id.'">'.$list->name.'</option>';
+            $html_to_aapend .= '<option value="'.$list->id.'">'.esc($list->name).'</option>';
         }
-        if($amount != 0)
-        {
-            echo json_encode(array('amount'=>$amount,'html'=>$html_to_aapend));
-        }
-        elseif($amount == 0)
-        {
-            echo json_encode(array('html'=>$html_to_aapend,'amount'=>$amount));
-        }
+
+        echo json_encode(array('amount'=>$amount,'html'=>$html_to_aapend,'subtotal'=>itanoh_cart_subtotal($user_id)));
+        die;
     }
     public function get_city()
     {
@@ -802,7 +738,8 @@ class ProductController extends BaseController
 
         if(!$session->get('isLoggedIn'))
         {
-           return redirect('admin');
+           echo '<option value="0">Sélectionner la ville</option>';
+           die;
         }
         $db = db_connect();
 
@@ -811,12 +748,12 @@ class ProductController extends BaseController
 
         extract($_POST);
 
-        $sql = "SELECT * FROM cities WHERE state_id='".$id."'";
+        $sql = "SELECT * FROM cities WHERE state_id='".$db->escapeString($id)."'";
         $query = $db->query($sql);
         $result = $query->getResult();
 
         $html_to_aapend = '';
-        $html_to_aapend .= '<option value="0">Select City</option>';
+        $html_to_aapend .= '<option value="0">Sélectionner la ville</option>';
         foreach($result as $list)
         {
             $html_to_aapend .= '<option value="'.$list->id.'">'.$list->name.'</option>';
@@ -830,7 +767,7 @@ class ProductController extends BaseController
         $user_id = $this->session->id;
         if(!$session->get('isLoggedIn'))
         {
-           return redirect('admin');
+           return redirect('login');
         }
         $db = db_connect();
         $SignupModel = model(SignupModel::class);
@@ -871,16 +808,22 @@ class ProductController extends BaseController
 
         $sql = "SELECT * FROM customer_order WHERE customer_id='".$user_id."' AND status='0' ORDER BY ID DESC";
         $query = $db->query($sql);
-        $result = $query->getRow();
+        $result = $query ? $query->getRow() : null;
+        if (empty($data['detail']) || !is_array($data['detail'])) {
+            $data['detail'] = ['profile_pic' => null, 'name' => 'Utilisateur', 'user_id' => $user_id];
+        }
         if(!empty($result))
         {
             $data['payment_detail'] = $result;
+            $data['order_items'] = itanoh_order_items_with_products((int) $result->id);
             return view("stripe",$data);
         }
-        else
-        {
-            return redirect('cart');
+
+        $lastPaid = (int) session()->get('last_paid_order_id');
+        if ($lastPaid > 0) {
+            return redirect()->to(base_url('payment-success/' . $lastPaid));
         }
+        return redirect('cart');
         /*echo "<pre>";
         print_r($result);
         die();*/
@@ -893,45 +836,58 @@ class ProductController extends BaseController
 
         if(!$session->get('isLoggedIn'))
         {
-           return redirect('admin');
+           return redirect('login');
         }
         $db = db_connect();
 
         $SignupModel = model(SignupModel::class);
         $data['detail'] = $SignupModel->where('user_id',$user_id)->first();
-
-       /* $sql = "SELECT * FROM customer_order WHERE customer_id='".$user_id."' AND status='1' ORDER BY ID DESC";
-        $query = $db->query($sql);
-        $result = $query->getRow();*/
-
-         $sql1 = "SELECT title,pro_img,product.id as p_id,customer_order_item.price as o_price,customer_order_item.quantity as qty,customer_order.status as p_status FROM product INNER JOIN customer_order_item ON product.id=customer_order_item.product_id  INNER JOIN customer_order ON customer_order_item.order_id=customer_order.id WHERE customer_order.transaction_id!=''";
-        // die();
-
-
-        $query1 = $db->query($sql1);
-
-        if(!empty($sql1))
-        {
-            $result1 = $query1->getResult();
-
-            $data['order_detail'] = $result1;
+        if (empty($data['detail']) || !is_array($data['detail'])) {
+            $data['detail'] = ['profile_pic' => null, 'name' => 'Utilisateur', 'user_id' => $user_id];
         }
+
+        $data['orders'] = itanoh_orders_with_details("customer_order.customer_id='" . (int) $user_id . "' AND customer_order.status='1'");
 
         return view('order-page',$data);
     }
-    public function payment_succuess()
+    public function payment_succuess($orderId = null)
     {
         $session = session();
-        $user_id = $this->session->id;
+        $user_id = (int) $this->session->id;
 
         if(!$session->get('isLoggedIn'))
         {
-           return redirect('admin');
+           return redirect('login');
         }
         $db = db_connect();
 
         $SignupModel = model(SignupModel::class);
         $data['detail'] = $SignupModel->where('user_id',$user_id)->first();
+        if (empty($data['detail']) || !is_array($data['detail'])) {
+            $data['detail'] = ['profile_pic' => null, 'name' => 'Utilisateur', 'user_id' => $user_id];
+        }
+
+        $requested = (int) $orderId;
+        if ($requested <= 0) {
+            $requested = (int) session()->get('last_paid_order_id');
+        }
+
+        $paid = null;
+        if ($requested > 0) {
+            $paidQuery = $db->query("SELECT * FROM customer_order WHERE id='".$requested."' AND customer_id='".$user_id."' AND status='1'");
+            $paid = $paidQuery ? $paidQuery->getRow() : null;
+        }
+        if (empty($paid)) {
+            $latest = $db->query("SELECT * FROM customer_order WHERE customer_id='".$user_id."' AND status='1' ORDER BY id DESC LIMIT 1");
+            $paid = $latest ? $latest->getRow() : null;
+        }
+
+        $data['paid_order'] = $paid;
+        $data['order_items'] = [];
+        if (!empty($paid)) {
+            session()->set('last_paid_order_id', (int) $paid->id);
+            $data['order_items'] = itanoh_order_items_with_products((int) $paid->id);
+        }
 
         return view('payment-success',$data);
     }

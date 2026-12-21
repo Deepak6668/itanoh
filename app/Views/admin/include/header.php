@@ -10,7 +10,7 @@
     <link rel="stylesheet" href="<?php echo base_url();?>/admin-assets/vendors/css/vendor.bundle.base.css">
     <!-- Layout styles -->
     <link rel="stylesheet" href="<?php echo base_url();?>/admin-assets/css/style.css">
-    <link rel="stylesheet" href="<?php echo base_url();?>/admin-assets/css/custom.css">
+    <link rel="stylesheet" href="<?php echo base_url();?>/admin-assets/css/custom.css?v=20261221b">
     <link rel="stylesheet" href="<?php echo base_url();?>/admin-assets/css/responsive.css">
     <!-- End layout styles -->
     <link rel="icon" type="image/png" href="<?php echo base_url(); ?>/assets/images/favicon.png">

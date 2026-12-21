@@ -6,18 +6,23 @@
     $sidePhotos = ($side === 'photos');
     $sideAudios = ($side === 'audios');
     $sideEvents = ($side === 'events');
-    $sideMarket = in_array($side, ['marketplace', 'product', 'cart', 'checkout', 'order'], true);
+    $sideMarket = in_array($side, ['marketplace', 'product', 'cart', 'checkout', 'stripe', 'payment-success', 'thank-you'], true);
+    $sideOrders = in_array($side, ['order', 'my-orders'], true);
     $sideGroups = in_array($side, ['group', 'group-info', 'creategroup', 'new-group', 'group-media'], true);
 ?>
 <div class="sidebar">
     <a class="itanoh-user-card" href="<?php echo base_url() . '/profile';?>">
-        <?php if($detail['profile_pic'] == null) { ?>
+        <?php
+            $sidePic = (isset($detail) && is_array($detail) && !empty($detail['profile_pic'])) ? $detail['profile_pic'] : null;
+            $sideName = (isset($detail) && is_array($detail) && !empty($detail['name'])) ? $detail['name'] : 'Utilisateur';
+        ?>
+        <?php if($sidePic == null) { ?>
             <img src="<?php echo base_url(); ?>/assets/images/user.jpg" id="pro_img" class="img-fluid user" alt="">
         <?php } else { ?>
-            <img src="<?php echo base_url() .'/'.$detail['profile_pic']; ?>" id="pro_img" class="img-fluid user" alt="">
+            <img src="<?php echo base_url() .'/'.$sidePic; ?>" id="pro_img" class="img-fluid user" alt="">
         <?php } ?>
         <span>
-            <h6 class="mb-1 fw-semibold"><?php echo ucwords(strtolower($detail['name'])); ?></h6>
+            <h6 class="mb-1 fw-semibold"><?php echo ucwords(strtolower($sideName)); ?></h6>
             <p class="mb-0">Voir le profil</p>
         </span>
     </a>
@@ -47,6 +52,9 @@
                 </li>
                 <li class="nav-item">
                     <a class="nav-link<?php echo $sideMarket ? ' is-active' : ''; ?>" href="<?php echo base_url();?>/marketplace"><i class="bi bi-shop"></i> Marché</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link<?php echo $sideOrders ? ' is-active' : ''; ?>" href="<?php echo base_url();?>/order"><i class="bi bi-bag-check"></i> Mes commandes</a>
                 </li>
                 <li class="nav-item">
                     <a class="nav-link<?php echo $sideGroups ? ' is-active' : ''; ?>" href="<?php echo base_url();?>/group"><i class="bi bi-people"></i> Groupes</a>

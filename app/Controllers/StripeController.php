@@ -1,21 +1,12 @@
 <?php
 
-// namespace App\Http\Controllers;
 namespace App\Controllers;
-use Illuminate\Http\Request;
-// use Illuminate\Support\Facades\Mail;
-use App\Controllers\BaseController;
+
+use App\Models\SignupModel;
 use Stripe;
-// use Mail;
-// use Illuminate\Support\Facades\Mail;
 
 class StripeController extends BaseController
 {
-    /**
-     * Get All Data from this method.
-     *
-     * @return Response
-     */
     protected $db;
     public function __construct()
     {
@@ -25,155 +16,106 @@ class StripeController extends BaseController
         $db = db_connect();
     }
 
-    /**
-     * Get All Data from this method.
-     *
-     * @return Response
-     */
     public function stripe()
     {
         return view("stripe");
     }
 
-    /**
-     * Get All Data from this method.
-     *
-     * @return Response
-     */
     public function senddata()
     {
         $session = session();
         if(!$session->get('isLoggedIn'))
         {
-           return view('login');
+           return redirect('login');
         }
+
         $SignupModel = model(SignupModel::class);
-
         $db = db_connect();
-        //$user_session = $session->get($ses_data);
-        //$user_session = $this->session->ses_data;
-        $user_id = $this->session->id;
-
-
+        $user_id = (int) $this->session->id;
         $data['detail'] = $SignupModel->where('user_id',$user_id)->first();
 
-        require_once('vendor/stripe/init.php');
+        if (strtolower($this->request->getMethod()) !== 'post') {
+            $lastPaid = (int) session()->get('last_paid_order_id');
+            if ($lastPaid > 0) {
+                return redirect()->to(base_url('payment-success/' . $lastPaid));
+            }
+            return redirect()->to(base_url('cart'));
+        }
 
+        $orderId = (int) $this->request->getPost('id');
+        $stripeToken = (string) $this->request->getPost('stripeToken');
 
+        if ($orderId <= 0 || $stripeToken === '') {
+            session()->setFlashdata("message", "Payment could not be started. Please try again.");
+            return redirect('stripe');
+        }
 
-        extract($_REQUEST);
+        $order = $db->query("SELECT * FROM customer_order WHERE id='".$orderId."' AND customer_id='".$user_id."'")->getRow();
+        if (empty($order)) {
+            session()->setFlashdata("message", "Order not found.");
+            return redirect('cart');
+        }
 
-        $stripe_key = env('STRIPE_KEY');
+        if ((string) $order->status === '1' && $order->transaction_id !== '') {
+            session()->set('last_paid_order_id', $orderId);
+            return redirect()->to(base_url('payment-success/' . $orderId));
+        }
+
+        require_once ROOTPATH . 'vendor/stripe/init.php';
+
         $stripe_secret = env('STRIPE_SECRET');
-
-        // Check keys
-        if (empty($stripe_key) || empty($stripe_secret)) {
-            die('Stripe keys not configured');
+        if (empty($stripe_secret)) {
+            session()->setFlashdata("message", "Stripe is not configured.");
+            return redirect('stripe');
         }
 
-        Stripe\Stripe::setApiKey($stripe_secret);
-        $total_amount1 = $total_amount.'00';
-        $total_amount1 = (float)$total_amount1;
-        
-        $stripe = Stripe\Charge::create ([
-                "amount" => $total_amount1,
+        $amountCents = (int) round(((float) $order->total_amount) * 100);
+        if ($amountCents < 50) {
+            session()->setFlashdata("message", "Order amount is invalid.");
+            return redirect('stripe');
+        }
+
+        try {
+            Stripe\Stripe::setApiKey($stripe_secret);
+            $stripe = Stripe\Charge::create([
+                "amount" => $amountCents,
                 "currency" => "usd",
-                "source" => $_REQUEST["stripeToken"],
-        ]);
-
-        if($stripe->outcome->seller_message == 'Payment complete.')
-        {
-            $status = 1;
-            $sql = "UPDATE customer_order SET status='".$status."', transaction_id='".$stripeToken."' WHERE id='".$id."' AND customer_id='".$user_id."' AND total_amount='".$total_amount."'";
-
-            $query = $db->query($sql);
-
-            $data['order_detail'] = $id;
-            
-
-            $session = session();
-            $user_id = $this->session->id;
-
-            if(!$session->get('isLoggedIn'))
-            {
-               return view('login');
-            }
-            $db = db_connect();
-
-            $SignupModel = model(SignupModel::class);
-            $data['detail'] = $SignupModel->where('user_id',$user_id)->first();
-            session()->setFlashdata("message", "Payment done successfully");
-
-            $sql = "SELECT title,pro_img,product.id as p_id,customer_order_item.price as o_price,customer_order_item.quantity as qty,customer_order.status as p_status FROM product INNER JOIN customer_order_item ON product.id=customer_order_item.product_id  INNER JOIN customer_order ON customer_order_item.order_id=customer_order.id WHERE customer_order.transaction_id!=''";
-            $query = $db->query($sql);
-            if(!empty($query))
-            {
-                $result = $query->getResult();
-                foreach($result as $val)
-                {
-                    $sql1 = "UPDATE cart SET status=1 WHERE user_id='".$user_id."' AND product_id='".$val->p_id."'";
-                    $query1 = $db->query($sql1);
-                }
-               /* echo "<pre>";
-                print_r($data['detail']);
-                die();*/
-                if(!empty($data['detail']))
-                {
-                    $email = $data['detail']['email'];
-                    $details = ['email'=>$email];
-                
-                    /*Mail::send('emails.orderdone', $details, function($message) use ($details){
-                            $message->to($details['email']);
-                            $message->subject('Paiement effectué pour votre commande sur odg.tv');
-                        });*/
-                }
-                
-                
-                $data['order_detail'] = $result;
-                return view('payment-success',$data);
-            }
+                "source" => $stripeToken,
+                "description" => "ITANOH order #" . $orderId,
+            ]);
+        } catch (\Exception $e) {
+            session()->setFlashdata("message", $e->getMessage());
+            return redirect('stripe');
         }
-        else
-        {
-            $status = 0;
-            $sql = "UPDATE customer_order SET status='".$status."', transaction_id='".$stripeToken."' WHERE id='".$id."' AND customer_id='".$user_id."' AND total_amount='".$total_amount."'";
-            $query = $db->query($sql);
-            $data['order_detail'] = $id;
 
-            $session = session();
-            $user_id = $this->session->id;
-
-            if(!$session->get('isLoggedIn'))
-            {
-               return view('login');
-            }
-            $db = db_connect();
-
-            $SignupModel = model(SignupModel::class);
-            $data['detail'] = $SignupModel->where('user_id',$user_id)->first();
-            session()->setFlashdata("message", "Payment done successfully");
-
-            $sql = "SELECT title,pro_img,product.id as p_id,customer_order_item.price as o_price,customer_order_item.quantity as qty  FROM product INNER JOIN customer_order_item ON product.id=customer_order_item.product_id WHERE customer_order_item.order_id='".$id."' AND status=0";
-            $query = $db->query($sql);
-
-            if(!empty($sql))
-            {
-                $result = $query->getResult();
-
-                $data['order_detail'] = $result;
-                return view('order-page',$data);
-            }
+        $paid = (!empty($stripe->paid) && ($stripe->status === 'succeeded' || (isset($stripe->outcome->seller_message) && $stripe->outcome->seller_message == 'Payment complete.')));
+        if (!$paid) {
+            session()->setFlashdata("message", "Payment failed. Please try another card.");
+            return redirect('stripe');
         }
+
+        $chargeId = !empty($stripe->id) ? $stripe->id : $stripeToken;
+        $db->query("UPDATE customer_order SET status='1', transaction_id='".$db->escapeString($chargeId)."' WHERE id='".$orderId."' AND customer_id='".$user_id."'");
+
+        $items = $db->query("SELECT product_id, quantity FROM customer_order_item WHERE order_id='".$orderId."' AND user_id='".$user_id."'")->getResult();
+        foreach ($items as $item) {
+            $db->query("UPDATE cart SET status='1' WHERE user_id='".$user_id."' AND product_id='".(int)$item->product_id."' AND status='0'");
+            $db->query("UPDATE product SET quantity = GREATEST(CAST(quantity AS SIGNED) - ".(int)$item->quantity.", 0) WHERE id='".(int)$item->product_id."'");
+        }
+
+        session()->set('last_paid_order_id', $orderId);
+        try {
+            itanoh_send_order_emails($orderId);
+        } catch (\Throwable $e) {
+            log_message('error', 'Order notification failed: ' . $e->getMessage());
+        }
+
+        return redirect()->to(base_url('payment-success/' . $orderId));
     }
 
     public function mail()
     {
         $email = 'primo.aishwaryabairagi@gmail.com';
         $details = ['email'=>$email];
-    
-        // Mail::send('emails.orderdone', $details, function($message) use ($details){
-        //         $message->to($details['email']);
-        //         $message->subject('Paiement effectué pour votre commande sur odg.tv');
-        //     });
     }
 }

@@ -89,7 +89,7 @@
                                     <p><?php echo $product_list->description;?></p>
 
                                     <div class="mt-2">
-                                        <button class="btn btn1 mt-2 me-1" onclick="location.href='<?php echo base_url(); ?>/checkout'">Buy now</button>
+                                        <button type="button" class="btn btn1 mt-2 me-1" id="buynow">Buy now</button>
                                         <button class="btn btn1 mt-2 btn-light" onclick="createAlert('','Cart Updated!','Product added successfully in cart!','success',true,true,'pageMessages','pageMessages1');" id="addtocart">Add to cart</button>
 
                                     </div>
@@ -229,7 +229,7 @@ $(document).ready(function(){
           cache: false,
           success: function(response){
             //alert(response);
-            if(response == 1)
+            if($.trim(response) == 1)
             {
                 $('#pageMessages').show();
                 $('#addtocart').html('<a href="<?php echo base_url() . '/cart' ;?>" id="view_cart">View cart</a>');
@@ -244,6 +244,30 @@ $(document).ready(function(){
           },
     });
 
+  });
+
+  $('#buynow').click(function(){
+    var id = $('#id').val();
+    var price = $('#price').val();
+    var quantity = $('#quantity').val();
+    var csrfName = $('.txt_csrfname').attr('name');
+    var csrfHash = $('.txt_csrfname').val();
+    $.ajax({
+          url: "<?php echo base_url(); ?>/cart",
+          type: 'post',
+          data: {id:id,price:price,quantity:quantity,[csrfName]:csrfHash},
+          cache: false,
+          success: function(response){
+            if($.trim(response) == 1)
+            {
+                window.location.href = "<?php echo base_url(); ?>/checkout";
+            }
+            else
+            {
+                $('#pageMessages1').show();
+            }
+          }
+    });
   });
 
 

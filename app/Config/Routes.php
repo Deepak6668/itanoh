@@ -534,6 +534,7 @@ $routes->post('get-city',[ProductController::class,'get_city']);
 $routes->post('save-order',[ProductController::class,'save_order']);
 
 $routes->get('order',[ProductController::class,'order_page']);
+$routes->get('my-orders',[ProductController::class,'order_page']);
 
 $routes->get('live-stream',[LiveStreaming::class,'live_stream']);
 $routes->post('livestream-comment',[LiveStreaming::class,'livestream_comment']);
@@ -564,6 +565,7 @@ $routes->get('navdynamic',[LiveStreaming::class,'navdynamic']);
 
 $routes->get('mail',[StripeController::class,'mail']);
 
+$routes->post('send-data',[StripeController::class,'senddata']);
 $routes->get('send-data',[StripeController::class,'senddata']);
 
 $routes->get('admin/livestreaming',[LiveStreaming::class,'livestreaming']);
@@ -624,6 +626,9 @@ $routes->get('admin/delete-livestream/',[LiveStreaming::class,'delete_livestream
 $routes->get("stripe", "ProductController::stripe");
 
 $routes->get('payment-success',[ProductController::class,'payment_succuess']);
+$routes->get('payment-success/(:num)',[ProductController::class,'payment_succuess']);
+$routes->get('thank-you',[ProductController::class,'payment_succuess']);
+$routes->get('thank-you/(:num)',[ProductController::class,'payment_succuess']);
 
 /*market place*/
 

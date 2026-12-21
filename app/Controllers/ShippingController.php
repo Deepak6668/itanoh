@@ -76,6 +76,7 @@ class ShippingController extends BaseController
         $query = $db->query($sql);
         $result = $query->getResult();
         $data['product_category'] = $result;
+        $data['rest_world'] = $db->query("SELECT * FROM shipping WHERE country_id='0' AND category_id='0' AND product_id='0' ORDER BY id DESC LIMIT 1")->getRow();
 
         if(@$item_type != '' && $product_id != '')
         {
@@ -134,6 +135,14 @@ class ShippingController extends BaseController
         $db = db_connect();
        
         extract($_POST);
+        $cat = (!isset($cat) || $cat === '' || $cat === null) ? 0 : (int) $cat;
+        $pro = (!isset($pro) || $pro === '' || $pro === null) ? 0 : (int) $pro;
+        $id = isset($id) ? (int) $id : 0;
+        if (!isset($val) || $val === '' || !is_numeric($val) || (float) $val < 0) {
+            echo '0';
+            die;
+        }
+        $val = (float) $val;
 
         $sql = "SELECT * FROM countries WHERE Continent_Id='".$id."'";
         $query = $db->query($sql);
@@ -194,12 +203,18 @@ class ShippingController extends BaseController
         $db = db_connect();
        
         extract($_POST);
+        $item_type = ($item_type === '' || $item_type === null) ? 0 : (int) $item_type;
+        $product_id = ($product_id === '' || $product_id === null) ? 0 : (int) $product_id;
 
         $count1 = '';
         $i = '';
         $sql1 = '';
         $last_post_id = '';
 
+        if (empty($counties) || !is_array($counties)) {
+            $session->setFlashdata('error_message', 'Please select an item type and enter shipping costs.');
+            return redirect()->to('admin/shipping');
+        }
         $count1 = count($counties);
         //print_r($counties);
         //echo $count1; die;
@@ -232,8 +247,8 @@ class ShippingController extends BaseController
             }
         }
        
-        //die;
-        return redirect()->route('admin/shipping');
+        $session->setFlashdata('success_message', 'Shipping cost saved successfully.');
+        return redirect()->to('admin/shipping');
         
     }
     public function get_shipping()
@@ -249,6 +264,8 @@ class ShippingController extends BaseController
         $db = db_connect();
        
         extract($_POST);
+        $item_type = ($item_type === '' || $item_type === null) ? 0 : (int) $item_type;
+        $product_id = ($product_id === '' || $product_id === null) ? 0 : (int) $product_id;
 
         $sql = "SELECT * FROM shipping WHERE category_id='".$item_type."' AND product_id='".$product_id."' AND status=1";
         $query = $db->query($sql);
@@ -277,16 +294,24 @@ class ShippingController extends BaseController
         $db = db_connect();
        
         extract($_POST);
+        $free_shipping = (!empty($free_shipping) && (string) $free_shipping === '1') ? '1' : '0';
+        if ($free_shipping !== '1' && (!isset($cost) || $cost === '' || !is_numeric($cost) || (float) $cost < 0)) {
+            echo '0';
+            die;
+        }
+        $cost = isset($cost) ? (float) $cost : 0;
+        if ($free_shipping === '1') {
+            $cost = 0;
+        }
 
-        $sql = "INSERT INTO `shipping`(`amount`,  `free_shipping`, `status`) VALUES ('".$cost."','".$free_shipping."','1')";
-        $query = $db->query($sql);
-        if(!empty($query))
-        {
-            echo "1"; die;
+        $existing = $db->query("SELECT id FROM shipping WHERE country_id='0' AND category_id='0' AND product_id='0' ORDER BY id DESC LIMIT 1")->getRow();
+        if (!empty($existing)) {
+            $query = $db->query("UPDATE shipping SET amount='".$cost."', cost='".$cost."', free_shipping='".$free_shipping."', status='1' WHERE id='".(int)$existing->id."'");
+        } else {
+            $query = $db->query("INSERT INTO `shipping`(`country_id`, `category_id`, `product_id`, `amount`, `cost`, `free_shipping`, `status`) VALUES ('0','0','0','".$cost."','".$cost."','".$free_shipping."','1')");
         }
-        else
-        {
-            echo "0"; die;
-        }
+
+        echo !empty($query) ? "1" : "0";
+        die;
     }
 }

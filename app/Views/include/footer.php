@@ -605,7 +605,7 @@ function loadIt()
 
     $('#chat_msgs').show();
 
-    var rece_id = "<?php echo $detail['user_id']?>";
+    var rece_id = "<?php echo (isset($detail) && is_array($detail) && isset($detail['user_id'])) ? $detail['user_id'] : ''; ?>";
 
 }
 
@@ -613,7 +613,7 @@ setInterval(loadIt, 10000);
 
     $(document).ready(function() {
         $('#user_notifi').click(function(){
-            var id = "<?php echo $detail['user_id']?>";
+            var id = "<?php echo (isset($detail) && is_array($detail) && isset($detail['user_id'])) ? $detail['user_id'] : ''; ?>";
             var csrfName = $('.txt_csrfname').attr('name'); // CSRF Token name
             var csrfHash = $('.txt_csrfname').val();
             $.ajax({

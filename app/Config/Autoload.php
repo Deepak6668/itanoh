@@ -96,6 +96,6 @@ class Autoload extends AutoloadConfig
      * @phpstan-var list<string>
      */
     public $helpers = [
-        'url', 'friend_list', 'privacy', 'chat_story'
+        'url', 'friend_list', 'privacy', 'chat_story', 'marketplace'
     ];
 }
