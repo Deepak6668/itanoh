@@ -49,7 +49,7 @@ class ChatController extends BaseController
         if(!empty($query))
         {
             $html_to_append = '';
-            $sql1 = "SELECT name,user_id,profile_pic,username,msg, chats.sender_id as sendMsg,img, chats.receiver_id as receMsg FROM `chats` INNER JOIN messge ON chats.id=messge.chat_id INNER JOIN users ON chats.sender_id=users.user_id  WHERE (chats.sender_id='".$id."' AND chats.receiver_id='".$user_id."') OR (chats.sender_id='".$user_id."' AND chats.receiver_id='".$id."') GROUP BY messge.id";
+            $sql1 = "SELECT name,user_id,profile_pic,username,msg, messge.submit_date as submit_date, chats.sender_id as sendMsg,img, chats.receiver_id as receMsg FROM `chats` INNER JOIN messge ON chats.id=messge.chat_id INNER JOIN users ON chats.sender_id=users.user_id  WHERE (chats.sender_id='".$id."' AND chats.receiver_id='".$user_id."') OR (chats.sender_id='".$user_id."' AND chats.receiver_id='".$id."') GROUP BY messge.id";
 
             $query1 = $db->query($sql1);
             $count = $query1->getNumRows();
@@ -84,7 +84,7 @@ class ChatController extends BaseController
                         if($val->msg == null)
                         {}
                         else{
-                            $txt .= $tag_txt.itanoh_format_chat_msg_html($val->msg).'</p>';
+                            $txt .= $tag_txt.itanoh_format_chat_msg_html($val->msg, $val->submit_date ?? null).'</p>';
                         }
                     }
                     else
@@ -239,7 +239,7 @@ class ChatController extends BaseController
         {
         /*$sql = "SELECT name,user_id,profile_pic,username,msg, chats.sender_id as sendMsg, chats.receiver_id as receMsg,img FROM `chats` INNER JOIN messge ON chats.id=messge.chat_id INNER JOIN users ON chats.sender_id=users.user_id WHERE (chats.sender_id='".$id."' AND chats.receiver_id='".$user_id."') OR (chats.sender_id='".$user_id."' AND chats.receiver_id='".$id."') AND submit_date >= timestamp(CURRENT_DATE()) AND submit_date < timestamp(DATE_ADD(CURRENT_DATE(), INTERVAL 5 SECOND)) GROUP BY messge.id ORDER BY messge.id ASC";*/
 
-        $sql = "SELECT name,user_id,profile_pic,username,msg, chats.sender_id as sendMsg, chats.receiver_id as receMsg,img FROM `chats` INNER JOIN messge ON chats.id=messge.chat_id INNER JOIN users ON chats.sender_id=users.user_id WHERE (chats.sender_id='".$id."' AND chats.receiver_id='".$user_id."') OR (chats.sender_id='".$user_id."' AND chats.receiver_id='".$id."')  GROUP BY messge.id ORDER BY messge.id ASC";
+        $sql = "SELECT name,user_id,profile_pic,username,msg, messge.submit_date as submit_date, chats.sender_id as sendMsg, chats.receiver_id as receMsg,img FROM `chats` INNER JOIN messge ON chats.id=messge.chat_id INNER JOIN users ON chats.sender_id=users.user_id WHERE (chats.sender_id='".$id."' AND chats.receiver_id='".$user_id."') OR (chats.sender_id='".$user_id."' AND chats.receiver_id='".$id."')  GROUP BY messge.id ORDER BY messge.id ASC";
 
         $query = $db->query($sql);
         $result = $query->getResult();
@@ -285,7 +285,7 @@ class ChatController extends BaseController
                 if($val->msg == null)
                 {}
                 else{
-                $html_to_append .= $tag_txt .itanoh_format_chat_msg_html($val->msg).'</p>
+                $html_to_append .= $tag_txt .itanoh_format_chat_msg_html($val->msg, $val->submit_date ?? null).'</p>
                     </div>';
                 }
             }
@@ -386,7 +386,7 @@ class ChatController extends BaseController
 
                 if(!empty($query))
                 {
-                    $sql = "SELECT name,user_id,profile_pic,username,msg, chats.sender_id as sendMsg, chats.receiver_id as receMsg FROM `chats` INNER JOIN messge ON chats.id=messge.chat_id INNER JOIN users ON chats.sender_id=users.user_id WHERE (chats.sender_id='".$id."' AND chats.receiver_id='".$user_id."') OR (chats.sender_id='".$user_id."' AND chats.receiver_id='".$id."') GROUP BY messge.id ORDER BY messge.id DESC";
+                    $sql = "SELECT name,user_id,profile_pic,username,msg, messge.submit_date as submit_date, chats.sender_id as sendMsg, chats.receiver_id as receMsg FROM `chats` INNER JOIN messge ON chats.id=messge.chat_id INNER JOIN users ON chats.sender_id=users.user_id WHERE (chats.sender_id='".$id."' AND chats.receiver_id='".$user_id."') OR (chats.sender_id='".$user_id."' AND chats.receiver_id='".$id."') GROUP BY messge.id ORDER BY messge.id DESC";
                     $query = $db->query($sql);
                     $val = $query->getRow();
 
@@ -417,7 +417,7 @@ class ChatController extends BaseController
                         $tag_txt = '<p class="receMsg">';
                     }
 
-                    $txt = itanoh_format_chat_msg_html($val->msg).'</p>';
+                    $txt = itanoh_format_chat_msg_html($val->msg, $val->submit_date ?? null).'</p>';
                     $html_to_append .= $tag_txt.$txt.'
                                     <div id="new_chat"></div>';
 
@@ -480,7 +480,7 @@ class ChatController extends BaseController
 
                 if(!empty($query))
                 {
-                    $sql = "SELECT messge.id as id,messge.sender_id as sender_id,name,user_id,profile_pic,username,msg, chats.sender_id as sendMsg, chats.receiver_id as receMsg FROM `chats` INNER JOIN messge ON chats.id=messge.chat_id INNER JOIN users ON chats.sender_id=users.user_id WHERE (chats.sender_id='".$id."' AND chats.receiver_id='".$user_id."') OR (chats.sender_id='".$user_id."' AND chats.receiver_id='".$id."') GROUP BY messge.id ORDER BY messge.id DESC";
+                    $sql = "SELECT messge.id as id,messge.sender_id as sender_id,messge.submit_date as submit_date,name,user_id,profile_pic,username,msg, chats.sender_id as sendMsg, chats.receiver_id as receMsg FROM `chats` INNER JOIN messge ON chats.id=messge.chat_id INNER JOIN users ON chats.sender_id=users.user_id WHERE (chats.sender_id='".$id."' AND chats.receiver_id='".$user_id."') OR (chats.sender_id='".$user_id."' AND chats.receiver_id='".$id."') GROUP BY messge.id ORDER BY messge.id DESC";
                     $query = $db->query($sql);
                     $val = $query->getRow();
 
@@ -517,7 +517,7 @@ class ChatController extends BaseController
                             $tag_txt = '<div class="receMsg msgDiv" id="'.$val->id.','.$val->user_id.','.$val->receMsg.'">';
                         }
                         
-                        $html_to_append .= $tag_txt . '<div class="in mb-0" onclick="get_time_date(this)">'.itanoh_format_chat_msg_html($val->msg).'</div>
+                        $html_to_append .= $tag_txt . '<div class="in mb-0" onclick="get_time_date(this)">'.itanoh_format_chat_msg_html($val->msg, $val->submit_date ?? null).'</div>
                                 </div>';
 
                     /*side chat list*/
@@ -917,7 +917,7 @@ class ChatController extends BaseController
             {
                 if($val->msg != '')
                 {
-                   $html_to_append .= $tag_txt . '<div class="in mb-0" onclick="get_time_date(this)">'.itanoh_format_chat_msg_html($val->msg).'</div>
+                   $html_to_append .= $tag_txt . '<div class="in mb-0" onclick="get_time_date(this)">'.itanoh_format_chat_msg_html($val->msg, $val->submit_date ?? null).'</div>
                    <br>
                         <span class="date_time" id="date'.$val->id.'">'.date('d-m-Y H:i',strtotime($val->submit_date)).'</span>
                     </div>';
@@ -1027,7 +1027,7 @@ class ChatController extends BaseController
                         . '<span class="date_time" id="date'.$val->id.'">'.date('d-m-Y H:i', strtotime($val->submit_date)).'</span></div>';
                 } elseif ($val->msg != '') {
                     $html_to_append .= $tag_txt
-                        . '<div class="in mb-0" id="msg'.$val->id.'" onclick="get_time_date(this)">'.itanoh_format_chat_msg_html($val->msg).'</div><br>'
+                        . '<div class="in mb-0" id="msg'.$val->id.'" onclick="get_time_date(this)">'.itanoh_format_chat_msg_html($val->msg, $val->submit_date ?? null).'</div><br>'
                         . '<span class="date_time" id="date'.$val->id.'">'.date('d-m-Y H:i', strtotime($val->submit_date)).'</span></div>';
                 }
             }
@@ -1292,7 +1292,7 @@ class ChatController extends BaseController
                                 $html .= '<div class="receMsg msgDiv" id="'.$iid.'"><p class="in mb-0" onclick="get_time_date(this)"><img src="'.base_url().'/'.base64_decode($val->img).'" class="img-fluid"></p><br><span class="date_time" id="date'.$val->id.'">'.date('d-m-Y H:i',strtotime($val->submit_date)).'</span></div>';
                             }else
                             {
-                                $html .= '<div class="receMsg msgDiv" id="'.$iid.'"><div class="in mb-0" onclick="get_time_date(this)">'.itanoh_format_chat_msg_html($val->msg).'</div><br><span class="date_time" id="date'.$val->id.'">'.date('d-m-Y H:i',strtotime($val->submit_date)).'</span></div>';
+                                $html .= '<div class="receMsg msgDiv" id="'.$iid.'"><div class="in mb-0" onclick="get_time_date(this)">'.itanoh_format_chat_msg_html($val->msg, $val->submit_date ?? null).'</div><br><span class="date_time" id="date'.$val->id.'">'.date('d-m-Y H:i',strtotime($val->submit_date)).'</span></div>';
                             }
     
                             $m_id = $val->id;

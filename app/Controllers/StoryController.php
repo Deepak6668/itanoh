@@ -480,6 +480,7 @@ class StoryController extends BaseController
         if (!empty($result)) {
             foreach ($result as $res) {
                 $story_id = (int) $res->id;
+                itanoh_story_mark_removed($res, 'expired');
 
                 if ($res->type == 'image') {
                     $img_path = $res->content;
@@ -794,7 +795,7 @@ class StoryController extends BaseController
             $text = mb_substr($text, 0, 500);
         }
         $story = $db->query(
-            "SELECT s.id, s.user_id, s.type, s.content, s.thumbnail, u.name AS owner_name
+            "SELECT s.id, s.user_id, s.type, s.content, s.thumbnail, s.expires_at, u.name AS owner_name
              FROM stories s
              INNER JOIN users u ON u.user_id = s.user_id
              WHERE s.id=".$storyId." LIMIT 1"
@@ -818,6 +819,7 @@ class StoryController extends BaseController
             'owner_id' => $ownerId,
             'text' => $text,
             'type' => $media['type'],
+            'expires_at' => (string) ($story->expires_at ?? ''),
         ]);
         $db->query("INSERT INTO `messge`(`chat_id`, `sender_id`, `msg`) VALUES (".$chatId.",".$userId.",".$db->escape($encoded).")");
         return $this->response->setJSON([
@@ -1262,7 +1264,7 @@ class StoryController extends BaseController
             $friendIds = array_slice($friendIds, 0, 20);
         }
         $story = $db->query(
-            "SELECT s.id, s.user_id, s.type, s.content, s.thumbnail, u.name AS owner_name
+            "SELECT s.id, s.user_id, s.type, s.content, s.thumbnail, s.expires_at, u.name AS owner_name
              FROM stories s
              INNER JOIN users u ON u.user_id = s.user_id
              WHERE s.id=".$storyId." LIMIT 1"
@@ -1283,6 +1285,7 @@ class StoryController extends BaseController
             'owner_id' => (int) $story->user_id,
             'text' => '',
             'type' => $media['type'],
+            'expires_at' => (string) ($story->expires_at ?? ''),
         ];
         foreach ($friendIds as $friendId) {
             if ($friendId === $userId) {
@@ -1410,6 +1413,10 @@ class StoryController extends BaseController
         $story_query="SELECT * FROM stories WHERE id='".$id."'";
         $query = $db->query($story_query);
         $row = $query->getRow();
+        if (empty($row)) {
+            return true;
+        }
+        itanoh_story_mark_removed($row, 'deleted');
         if($row->type=="image")
         {
             $img_path = $row->content;

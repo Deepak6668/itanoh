@@ -13,7 +13,7 @@ foreach ($result as $val) {
             . '<span class="date_time" id="date'.$val->id.'">'.date('d-m-Y H:i', strtotime($val->submit_date)).'</span></div>';
     } elseif ($val->msg != '') {
         $html_to_append .= $tag_txt
-            . '<div class="in mb-0" id="msg'.$val->id.'" onclick="get_time_date(this)">'.itanoh_format_chat_msg_html($val->msg).'</div><br>'
+            . '<div class="in mb-0" id="msg'.$val->id.'" onclick="get_time_date(this)">'.itanoh_format_chat_msg_html($val->msg, $val->submit_date ?? null).'</div><br>'
             . '<span class="date_time" id="date'.$val->id.'">'.date('d-m-Y H:i', strtotime($val->submit_date)).'</span></div>';
     }
 }

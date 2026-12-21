@@ -813,20 +813,28 @@ class Home extends BaseController
         $user_id = $this->session->id;
         extract($_POST);
         $db = db_connect();
-        $sqlupdate = "INSERT INTO user_education(uid,school_name,course_name,passing_year) VALUES('".$user_id."','".$school."','".$class."','".$passing_year."')";
-        $query = $db->query($sqlupdate);
-        
-        $edu_id = $db->insertID();
-        $html = '';
-        if($type=='new')
-        {
-            $html = '<table class="table"><thead><tr><th>Institute/School</th><th>Course/Class</th><th>Year Of Passing</th><th></th></tr></thead><tbody id="edu-body"><tr class="education-'.$edu_id.'"><td>'.$school.'</td><td>'.$class.'</td><td>'.$passing_year.'</td><td><a href="javascript:void(0);" onclick="delete_education('.$edu_id.');" style="color: red;"><i class="fa-regular fa-circle-xmark"></i></a></td></tr></tbody></table>';
+        $school = trim((string) ($school ?? ''));
+        $class = trim((string) ($class ?? ''));
+        $passing_year = trim((string) ($passing_year ?? ''));
+        $type = (string) ($type ?? 'new');
+        $db->query(
+            'INSERT INTO user_education(uid,school_name,course_name,passing_year) VALUES('
+            . (int) $user_id . ','
+            . $db->escape($school) . ','
+            . $db->escape($class) . ','
+            . $db->escape($passing_year) . ')'
+        );
+
+        $edu_id = (int) $db->insertID();
+        $schoolHtml = esc($school);
+        $classHtml = esc($class);
+        $yearHtml = esc($passing_year);
+        $row = '<tr class="education-' . $edu_id . '"><td>' . $schoolHtml . '</td><td>' . $classHtml . '</td><td>' . $yearHtml . '</td><td><a href="javascript:void(0);" onclick="delete_education(\'' . $edu_id . '\');"><i class="fa-regular fa-circle-xmark"></i></a></td></tr>';
+        if ($type == 'new') {
+            echo '<div class="itanoh-profile-table-wrap"><table class="table" id="education-table"><thead><tr><th>Institute/School</th><th>Course/Class</th><th>Year Of Passing</th><th></th></tr></thead><tbody id="edu-body">' . $row . '</tbody></table></div>';
+        } else {
+            echo $row;
         }
-        else
-        {
-             $html = '<tr class="education-'.$edu_id.'"><td>'.$school.'</td><td>'.$class.'</td><td>'.$passing_year.'</td><td><a href="javascript:void(0);" onclick="delete_education('.$edu_id.');" style="color: red;"><i class="fa-regular fa-circle-xmark"></i></a></td></tr>'; 
-        }
-        echo $html;
     }
 
     public function add_work()
@@ -834,21 +842,31 @@ class Home extends BaseController
         $session = session();
         extract($_POST);
         $db = db_connect();
-        $from = date('Y-m-d',strtotime($from));
-        $to = date('Y-m-d',strtotime($to));
-        $sqlupdate = "INSERT INTO user_work(uid,company_name,designation,work_from,work_to) VALUES('".$user_id."','".$company."','".$designation."','".$from."','".$to."')";
-        $query = $db->query($sqlupdate);
-        $wid = $db->insertID();
-        $html = '';
-        if($type=='new')
-        {
-            $html = '<table class="table"><thead><tr><th>Company Name</th><th>Designation</th><th>Work From</th><th>Work To</th><th></th></tr></thead><tbody id="work-body"><tr class="work-'.$wid.'"><td>'.$company.'</td><td>'.$designation.'</td><td>'.$from.'</td><td>'.$to.'</td><td><a href="javascript:void(0);" onclick="delete_work('.$wid.');" style="color: red;"><i class="fa-regular fa-circle-xmark"></i></a></td></tr></tbody></table>';
+        $company = trim((string) ($company ?? ''));
+        $designation = trim((string) ($designation ?? ''));
+        $from = date('Y-m-d', strtotime((string) ($from ?? '')));
+        $to = date('Y-m-d', strtotime((string) ($to ?? '')));
+        $type = (string) ($type ?? 'new');
+        $uid = (int) ($this->session->id ?: ($user_id ?? 0));
+        $db->query(
+            'INSERT INTO user_work(uid,company_name,designation,work_from,work_to) VALUES('
+            . $uid . ','
+            . $db->escape($company) . ','
+            . $db->escape($designation) . ','
+            . $db->escape($from) . ','
+            . $db->escape($to) . ')'
+        );
+        $wid = (int) $db->insertID();
+        $companyHtml = esc($company);
+        $designationHtml = esc($designation);
+        $fromHtml = esc($from);
+        $toHtml = esc($to);
+        $row = '<tr class="work-' . $wid . '"><td>' . $companyHtml . '</td><td>' . $designationHtml . '</td><td>' . $fromHtml . '</td><td>' . $toHtml . '</td><td><a href="javascript:void(0);" onclick="delete_work(\'' . $wid . '\');"><i class="fa-regular fa-circle-xmark"></i></a></td></tr>';
+        if ($type == 'new') {
+            echo '<div class="itanoh-profile-table-wrap"><table class="table" id="worktable"><thead><tr><th>Company Name</th><th>Designation</th><th>Work From</th><th>Work To</th><th></th></tr></thead><tbody id="work-body">' . $row . '</tbody></table></div>';
+        } else {
+            echo $row;
         }
-        else
-        {
-             $html = '<tr class="work-'.$wid.'"><td>'.$company.'</td><td>'.$designation.'</td><td>'.$from.'</td><td>'.$to.'</td><td><a href="javascript:void(0);" onclick="delete_work('.$wid.');" style="color: red;"><i class="fa-regular fa-circle-xmark"></i></a></td></tr>'; 
-        }
-        echo $html;
     }
 
     public function remove_hobby()
@@ -879,59 +897,77 @@ class Home extends BaseController
 
     public function profileupdate()
     {
-        extract($_POST);
-       
-        $phone = $phone_number;
-        $code = $phone_code;
         $session = session();
-        $SignupModel = model(SignupModel::class);
-        if(!$session->get('isLoggedIn'))
-        {
-           return redirect()->route('login');
+        if (!$session->get('isLoggedIn')) {
+            return redirect()->route('login');
         }
-        $user_id = $this->session->id;
+
+        $user_id = (int) $this->session->id;
         $db = db_connect();
-        $sql = "SELECT * FROM users Where user_id ='".$user_id."'";
-        $query = $db->query($sql);
-        $row = $query->getRow();
-        if(isset($name) && $name != '')
-        {  
-            if(!empty($query))
-            {
-                $sqlupdate = "UPDATE users SET name='".$name."', email='".$email."', phone='".$phone."',gender='".$gender."',code='".$code."',country='".$country."',state='".$state."',city='".$city."', address='".$address."',m_status='".$m_status."',work_edu='' WHERE user_id='".$user_id."'";
-                $query = $db->query($sqlupdate);
-                $sql = "SELECT * FROM users Where user_id ='".$user_id."'";
-                $query = $db->query($sql);
-                $row = $query->getRow();
-                $arr = ['name'=>$row->name,'gender'=>$row->gender,'phone'=>$row->phone,'code'=>$row->code,'country'=>$row->country,'state'=>$row->state,'city'=>$row->city,'address'=>$row->address,'status'=>$row->m_status];
-                echo json_encode($arr);
-            }
+        $row = $db->query('SELECT * FROM users WHERE user_id=' . $user_id)->getRow();
+        if (empty($row)) {
+            return $this->response->setStatusCode(404)->setBody('0');
         }
-        elseif(isset($bio))
-        {
-            $bio1 = addslashes(trim($bio));
-            $sqlupdate = "UPDATE users SET bio='".$bio1."' Where user_id='".$user_id."'";
-            $query = $db->query($sqlupdate);
-            return $bio;
-            // $session->setFlashdata('biosuccess','Bio successfully added.');
+
+        $bioPost = $this->request->getPost('bio');
+        $hobbyPost = $this->request->getPost('hobbies');
+        $namePost = $this->request->getPost('name');
+
+        if ($bioPost !== null && ($namePost === null || $namePost === '')) {
+            $bio = trim((string) $bioPost);
+            $db->query('UPDATE users SET bio=' . $db->escape($bio) . ' WHERE user_id=' . $user_id);
+            return $this->response->setBody($bio);
         }
-        elseif(isset($hobbies) && $hobbies != '')
-        {
-            $hobby = $hobbies;
-            if($row->hobbies!="")
-            {
-                $hobbies = $row->hobbies.','.$hobbies;
-            }
-            else
-            {
-                $hobbies=$hobbies;
-            }
-            $sqlupdate = "UPDATE users SET hobbies='".$hobbies."' Where user_id='".$user_id."'";
-            $query = $db->query($sqlupdate);
-            echo $hobby;
-            // $session->setFlashdata('hobbysuccess','Hobby successfully added.');
+
+        if ($hobbyPost !== null && trim((string) $hobbyPost) !== '' && ($namePost === null || $namePost === '')) {
+            $hobby = trim((string) $hobbyPost);
+            $existing = trim((string) ($row->hobbies ?? ''));
+            $hobbies = $existing !== '' ? $existing . ',' . $hobby : $hobby;
+            $db->query('UPDATE users SET hobbies=' . $db->escape($hobbies) . ' WHERE user_id=' . $user_id);
+            return $this->response->setBody($hobby);
         }
-        // return redirect('profile');
+
+        $name = trim((string) $namePost);
+        if ($name === '') {
+            return $this->response->setStatusCode(422)->setBody('0');
+        }
+
+        $phone = trim((string) ($this->request->getPost('phone_number') ?? $row->phone));
+        $code = trim((string) ($this->request->getPost('phone_code') ?? $row->code));
+        $email = trim((string) ($this->request->getPost('email') ?? $row->email));
+        $gender = trim((string) ($this->request->getPost('gender') ?? $row->gender));
+        $country = trim((string) ($this->request->getPost('country') ?? $row->country));
+        $state = trim((string) ($this->request->getPost('state') ?? $row->state));
+        $city = trim((string) ($this->request->getPost('city') ?? $row->city));
+        $address = trim((string) ($this->request->getPost('address') ?? $row->address));
+        $status = trim((string) ($this->request->getPost('m_status') ?? $row->m_status));
+
+        $db->query(
+            'UPDATE users SET name=' . $db->escape($name)
+            . ', email=' . $db->escape($email)
+            . ', phone=' . $db->escape($phone)
+            . ', gender=' . $db->escape($gender)
+            . ', code=' . $db->escape($code)
+            . ', country=' . $db->escape($country)
+            . ', state=' . $db->escape($state)
+            . ', city=' . $db->escape($city)
+            . ', address=' . $db->escape($address)
+            . ', m_status=' . $db->escape($status)
+            . ' WHERE user_id=' . $user_id
+        );
+
+        $updated = $db->query('SELECT * FROM users WHERE user_id=' . $user_id)->getRow();
+        return $this->response->setJSON([
+            'name' => $updated->name,
+            'gender' => $updated->gender,
+            'phone' => $updated->phone,
+            'code' => $updated->code,
+            'country' => $updated->country,
+            'state' => $updated->state,
+            'city' => $updated->city,
+            'address' => $updated->address,
+            'status' => $updated->m_status,
+        ]);
     }
 
     public function remove_education()

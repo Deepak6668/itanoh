@@ -2319,7 +2319,8 @@ function emojiFunction(id)
     if($page=='profile')
     {
         ?>
-    <script src="<?php echo base_url();?>/assets/js/profile.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.12/cropper.min.js"></script>
+    <script src="<?php echo base_url();?>/assets/js/profile.js?v=20261221h"></script>
         <?php
     }
 ?>
