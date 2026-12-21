@@ -67,6 +67,7 @@ error_reporting(0);?>
                                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                                 <div class="swiper-div">
                                     <div class="swiper swiperStory2">
+                                      <div class="itanoh-story-progress" id="itanohStoryProgress" aria-hidden="true"></div>
                                       <div class="swiper-wrapper" id="StorySlider2">
                                     
                                       </div>

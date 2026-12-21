@@ -14,6 +14,13 @@ if (!empty($vimeoParts[0])) {
 }
 $hasVimeo = strlen($vimeoId) >= 6;
 $poster = !empty($video->img) ? base_url() . '/' . $video->img : '';
+$mp4 = '';
+if (!empty($video->videoUrl) && strpos((string) $video->videoUrl, 'http') === 0) {
+    $mp4 = (string) $video->videoUrl;
+} elseif (!empty($video->video_file)) {
+    $mp4 = base_url() . '/' . ltrim((string) $video->video_file, '/');
+}
+$hasLocalVideo = $mp4 !== '';
 $likeTotal = (isset($like_val) && isset($like_val->like_val)) ? (int) $like_val->like_val : 0;
 $logged_id = $detail['user_id'] ?? 0;
 $userLiked = !empty($video->val) && (int) $video->val === 1;
@@ -41,7 +48,41 @@ $profileImg = !empty($detail['profile_pic']) ? base_url() . '/' . $detail['profi
             <div class="itanoh-video-detail">
                 <div class="itanoh-video-player-shell videos-list video-page d-block">
                     <div class="itanoh-video-frame-wrap">
-                        <?php if ($hasVimeo) { ?>
+                        <?php if ($hasLocalVideo) { ?>
+                            <div class="itanoh-player" id="itanohPlayer">
+                                <video
+                                    id="itanohPlayerVideo"
+                                    class="itanoh-player-video"
+                                    playsinline
+                                    preload="metadata"
+                                    controlslist="nodownload noplaybackrate noremoteplayback"
+                                    disablepictureinpicture
+                                    disableremoteplayback
+                                    oncontextmenu="return false;"
+                                    <?php if ($poster) { ?>poster="<?php echo htmlspecialchars($poster, ENT_QUOTES, 'UTF-8'); ?>"<?php } ?>
+                                    title="<?php echo htmlspecialchars($video->title ?? 'Vidéo', ENT_QUOTES, 'UTF-8'); ?>">
+                                    <source src="<?php echo htmlspecialchars($mp4, ENT_QUOTES, 'UTF-8'); ?>" type="video/mp4">
+                                </video>
+                                <button type="button" class="itanoh-player-bigplay" id="itanohPlayerBigPlay" aria-label="Lecture">
+                                    <i class="bi bi-play-fill"></i>
+                                </button>
+                                <div class="itanoh-player-controls" id="itanohPlayerControls">
+                                    <button type="button" class="itanoh-player-btn" id="itanohPlayerPlay" aria-label="Lecture">
+                                        <i class="bi bi-play-fill"></i>
+                                    </button>
+                                    <span class="itanoh-player-time" id="itanohPlayerCurrent">0:00</span>
+                                    <input type="range" class="itanoh-player-seek" id="itanohPlayerSeek" min="0" max="1000" value="0" step="1" aria-label="Progression">
+                                    <span class="itanoh-player-time" id="itanohPlayerDuration">0:00</span>
+                                    <button type="button" class="itanoh-player-btn" id="itanohPlayerMute" aria-label="Couper le son">
+                                        <i class="bi bi-volume-up-fill"></i>
+                                    </button>
+                                    <input type="range" class="itanoh-player-volume" id="itanohPlayerVolume" min="0" max="1" value="1" step="0.05" aria-label="Volume">
+                                    <button type="button" class="itanoh-player-btn" id="itanohPlayerFull" aria-label="Plein écran">
+                                        <i class="bi bi-fullscreen"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        <?php } elseif ($hasVimeo) { ?>
                             <iframe
                                 class="itanoh-video-frame"
                                 src="https://player.vimeo.com/video/<?php echo $vimeoId; ?>?title=0&byline=0&portrait=0&dnt=1"
@@ -49,32 +90,12 @@ $profileImg = !empty($detail['profile_pic']) ? base_url() . '/' . $detail['profi
                                 allowfullscreen
                                 title="<?php echo htmlspecialchars($video->title ?? 'Vidéo', ENT_QUOTES, 'UTF-8'); ?>">
                             </iframe>
-                        <?php } else {
-                            $mp4 = '';
-                            if (!empty($video->videoUrl) && strpos((string) $video->videoUrl, 'http') === 0) {
-                                $mp4 = (string) $video->videoUrl;
-                            } elseif (!empty($video->video_file)) {
-                                $mp4 = base_url() . '/' . $video->video_file;
-                            }
-                            if ($mp4 !== '') {
-                                ?>
-                            <iframe
-                                class="itanoh-video-frame"
-                                src="<?php echo htmlspecialchars($mp4, ENT_QUOTES, 'UTF-8'); ?>"
-                                allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
-                                allowfullscreen
-                                title="<?php echo htmlspecialchars($video->title ?? 'Vidéo', ENT_QUOTES, 'UTF-8'); ?>">
-                            </iframe>
-                                <?php
-                            } else {
-                                ?>
-                            <div class="itanoh-video-frame-fallback"<?php if ($poster) { ?> style="background-image:url('<?php echo $poster; ?>')"<?php } ?>>
+                        <?php } else { ?>
+                            <div class="itanoh-video-frame-fallback"<?php if ($poster) { ?> style="background-image:url('<?php echo htmlspecialchars($poster, ENT_QUOTES, 'UTF-8'); ?>')"<?php } ?>>
                                 <p>Lecteur vidéo indisponible</p>
                             </div>
-                                            <?php
-                                                }
-                        } ?>
-                                    </div>
+                        <?php } ?>
+                    </div>
 
                     <div class="itanoh-video-detail-body txt">
                         <div class="itanoh-video-detail-top">
@@ -463,4 +484,7 @@ $profileImg = !empty($detail['profile_pic']) ? base_url() . '/' . $detail['profi
 })();
 </script>
 
+<?php if (!empty($hasLocalVideo)) { ?>
+<script src="<?php echo base_url(); ?>/assets/js/video-player.js?v=20261221j"></script>
+<?php } ?>
 <?php include 'include/footer.php'; ?>

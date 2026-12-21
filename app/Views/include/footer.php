@@ -1720,6 +1720,8 @@ function emojiFunction(id)
     myModal.addEventListener('shown.bs.modal', function () {
         var $root = $('.swiperStory2');
         var slideCount = $root.find('.swiper-wrapper > .swiper-slide').length;
+        itanohStorySlideCount = slideCount;
+        itanohBuildStoryProgress(slideCount);
         var multi = slideCount > 1;
         $root.toggleClass('is-single-story', !multi);
         $root.find('.swiper-button-prev, .swiper-button-next').toggle(multi);
@@ -1747,7 +1749,11 @@ function emojiFunction(id)
             } : false,
             watchSlidesProgress: true,
             on: {
+                init: function () {
+                    itanohSyncStoryPlayback(this);
+                },
                 slideChangeTransitionStart: function () {
+                    itanohClearStoryVideoWatch();
                     var videos = document.querySelectorAll('.swiperStory2 .swiper-slide video');
                     videos.forEach(function(video) {
                         video.pause();
@@ -1755,24 +1761,189 @@ function emojiFunction(id)
                     });
                 },
                 slideChangeTransitionEnd: function () {
-                    var activeSlide = this.slides[this.activeIndex];
-                    var video = activeSlide && activeSlide.querySelector('video');
-                    if (video) {
-                        video.muted = false;
-                        video.play();
-                    }
+                    itanohSyncStoryPlayback(this);
                 }
             }
         });
+        itanohSyncStoryPlayback(swiperStory2);
     });
 
     // Optional: Destroy Swiper when the modal is hidden
     myModal.addEventListener('hidden.bs.modal', function () {
+      itanohClearStoryVideoWatch();
+      itanohStopStoryProgress();
       if (swiperStory2) {
         try { swiperStory2.destroy(true, true); } catch (err) {}
         swiperStory2 = null;
       }
     });
+    }
+
+    var itanohStoryVideoTimer = null;
+    var itanohStoryVideoEnded = null;
+    var itanohStoryWatchedVideo = null;
+    var itanohStorySlideCount = 0;
+    var itanohStoryProgressTimer = null;
+    var itanohStoryProgressRaf = null;
+    var itanohStoryProgressVideo = null;
+    var itanohStoryProgressOnTime = null;
+
+    function itanohBuildStoryProgress(count) {
+        var wrap = document.getElementById('itanohStoryProgress');
+        if (!wrap) { return; }
+        var html = '';
+        var total = Math.max(1, count || 1);
+        for (var i = 0; i < total; i++) {
+            html += '<span class="itanoh-story-progress-seg"><i></i></span>';
+        }
+        wrap.innerHTML = html;
+    }
+
+    function itanohStopStoryProgress() {
+        if (itanohStoryProgressTimer) {
+            clearTimeout(itanohStoryProgressTimer);
+            itanohStoryProgressTimer = null;
+        }
+        if (itanohStoryProgressRaf) {
+            cancelAnimationFrame(itanohStoryProgressRaf);
+            itanohStoryProgressRaf = null;
+        }
+        if (itanohStoryProgressVideo && itanohStoryProgressOnTime) {
+            itanohStoryProgressVideo.removeEventListener('timeupdate', itanohStoryProgressOnTime);
+        }
+        itanohStoryProgressVideo = null;
+        itanohStoryProgressOnTime = null;
+    }
+
+    function itanohSetStoryProgress(index, ratio) {
+        var segs = document.querySelectorAll('#itanohStoryProgress .itanoh-story-progress-seg');
+        segs.forEach(function (seg, i) {
+            var bar = seg.querySelector('i');
+            if (!bar) { return; }
+            if (i < index) {
+                seg.classList.add('is-done');
+                bar.style.width = '100%';
+            } else if (i === index) {
+                seg.classList.remove('is-done');
+                bar.style.width = Math.max(0, Math.min(100, ratio * 100)) + '%';
+            } else {
+                seg.classList.remove('is-done');
+                bar.style.width = '0%';
+            }
+        });
+    }
+
+    function itanohStartImageProgress(index, durationMs) {
+        itanohStopStoryProgress();
+        var started = Date.now();
+        itanohSetStoryProgress(index, 0);
+        function tick() {
+            var ratio = (Date.now() - started) / durationMs;
+            itanohSetStoryProgress(index, ratio);
+            if (ratio < 1) {
+                itanohStoryProgressRaf = requestAnimationFrame(tick);
+            }
+        }
+        itanohStoryProgressRaf = requestAnimationFrame(tick);
+    }
+
+    function itanohStartVideoProgress(index, video) {
+        itanohStopStoryProgress();
+        itanohSetStoryProgress(index, 0);
+        itanohStoryProgressVideo = video;
+        itanohStoryProgressOnTime = function () {
+            var duration = video.duration;
+            if (!isFinite(duration) || duration <= 0) { return; }
+            itanohSetStoryProgress(index, video.currentTime / duration);
+        };
+        video.addEventListener('timeupdate', itanohStoryProgressOnTime);
+    }
+
+    function itanohClearStoryVideoWatch() {
+        if (itanohStoryVideoTimer) {
+            clearTimeout(itanohStoryVideoTimer);
+            itanohStoryVideoTimer = null;
+        }
+        if (itanohStoryWatchedVideo && itanohStoryVideoEnded) {
+            itanohStoryWatchedVideo.removeEventListener('ended', itanohStoryVideoEnded);
+        }
+        itanohStoryWatchedVideo = null;
+        itanohStoryVideoEnded = null;
+    }
+
+    function itanohStoryIsLastSlide(swiper) {
+        if (!swiper) { return true; }
+        if (swiper.params.loop) {
+            return swiper.realIndex >= Math.max(0, itanohStorySlideCount - 1);
+        }
+        return swiper.isEnd || swiper.activeIndex >= swiper.slides.length - 1;
+    }
+
+    function itanohAdvanceStory(swiper) {
+        if (!swiper) { return; }
+        if (itanohStoryIsLastSlide(swiper)) {
+            $('#storyModal').modal('hide');
+            return;
+        }
+        swiper.slideNext();
+    }
+
+    function itanohSyncStoryPlayback(swiper) {
+        if (!swiper) { return; }
+        itanohClearStoryVideoWatch();
+        itanohStopStoryProgress();
+        var index = swiper.params.loop ? swiper.realIndex : swiper.activeIndex;
+        var activeSlide = swiper.slides[swiper.activeIndex];
+        var video = activeSlide && activeSlide.querySelector('video');
+        document.querySelectorAll('.swiperStory2 .swiper-slide video').forEach(function (item) {
+            if (item !== video) {
+                item.pause();
+            }
+        });
+        if (!video) {
+            itanohStartImageProgress(index, 30000);
+            if (swiper.params.autoplay && swiper.autoplay) {
+                swiper.params.autoplay.delay = 30000;
+                swiper.autoplay.start();
+            }
+            return;
+        }
+        itanohStartVideoProgress(index, video);
+        if (swiper.autoplay) { swiper.autoplay.stop(); }
+        video.muted = false;
+        try { video.currentTime = 0; } catch (err) {}
+        var playPromise = video.play();
+        if (playPromise && playPromise.catch) {
+            playPromise.catch(function () {
+                video.muted = true;
+                video.play();
+            });
+        }
+        itanohStoryVideoEnded = function () {
+            itanohClearStoryVideoWatch();
+            itanohAdvanceStory(swiper);
+        };
+        itanohStoryWatchedVideo = video;
+        video.addEventListener('ended', itanohStoryVideoEnded);
+        var waitMs = 31000;
+        if (isFinite(video.duration) && video.duration > 0) {
+            waitMs = Math.ceil(video.duration * 1000) + 250;
+        }
+        itanohStoryVideoTimer = setTimeout(function () {
+            itanohStoryVideoEnded();
+        }, waitMs);
+        if (!isFinite(video.duration) || video.duration <= 0) {
+            var onMeta = function () {
+                video.removeEventListener('loadedmetadata', onMeta);
+                if (isFinite(video.duration) && video.duration > 0 && itanohStoryVideoTimer) {
+                    clearTimeout(itanohStoryVideoTimer);
+                    itanohStoryVideoTimer = setTimeout(function () {
+                        if (itanohStoryVideoEnded) { itanohStoryVideoEnded(); }
+                    }, Math.ceil(video.duration * 1000) + 250);
+                }
+            };
+            video.addEventListener('loadedmetadata', onMeta);
+        }
     }
 
     function itanohPaintStoryReacts($wrap, mine) {

@@ -1,7 +1,7 @@
 # ITANOH Work Log (Chat Session Scan)
 
-Last updated: 2026-12-18  
-Rule for DB: **existing live tables/columns stay as-is**. Only **ADD** new tables/columns. Always keep a migration + SQL when schema is added.
+Last updated: 2026-12-21  
+Rule for DB: **existing live tables/columns stay as-is**. Only **ADD** new tables/columns. Always keep a migration + SQL when schema is added. Do **not** run schema changes on the live/old DB unless asked.
 
 ---
 
@@ -13,12 +13,26 @@ Rule for DB: **existing live tables/columns stay as-is**. Only **ADD** new table
 | `comment_reaction` | NEW TABLE | Emoji reactions on comments |
 | `story_reaction` | NEW TABLE | Emoji reactions on stories |
 | `users.account_privacy` | COLUMN | `public` (default) / `private` account |
+| `product.seller_id` / `seller_type` / `approval_status` | COLUMN | Marketplace seller + approval |
+| `customer_order.notify_sent` | COLUMN | Order mail already sent |
+| `customer_order.placed_at` | COLUMN | Order placed datetime |
+| `story_comment` | NEW TABLE | Story comments + `parent_id` replies |
+| `story_comment_reaction` | NEW TABLE | Emoji reactions on story comments |
+| `story_removed` | NEW TABLE | Deleted/expired story tombstones for chat |
 
 ### Migration files
 - `app/Database/Migrations/2025-12-18-063000_AddCommentStoryReactions.php`
 - `app/Database/Migrations/sql/2025-12-18_comment_story_reactions.sql` (manual/live SQL)
 - `app/Database/Migrations/2026-12-18-070000_AddAccountPrivacy.php`
 - `app/Database/Migrations/sql/2026-12-18_account_privacy.sql` (manual/live SQL)
+- `app/Database/Migrations/2026-12-21-100000_AddMarketplaceSeller.php`
+- `app/Database/Migrations/sql/2026-12-21_marketplace_seller.sql` (manual/live SQL)
+- `app/Database/Migrations/2026-12-21-101000_AddOrderNotifyAndPlacedAt.php`
+- `app/Database/Migrations/sql/2026-12-21_order_notify_placed_at.sql` (manual/live SQL)
+- `app/Database/Migrations/2026-12-21-102000_AddStoryComments.php`
+- `app/Database/Migrations/sql/2026-12-21_story_comments.sql` (manual/live SQL)
+- `app/Database/Migrations/2026-12-21-103000_AddStoryRemoved.php`
+- `app/Database/Migrations/sql/2026-12-21_story_removed.sql` (manual/live SQL)
 
 ### How to apply
 ```bash

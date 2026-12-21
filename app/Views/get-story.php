@@ -216,11 +216,11 @@ $staticStories = [
 ];
 foreach ($staticStories as $staticStory) {
 ?>
-<div class="swiper-slide itanoh-static-story">
+<!-- <div class="swiper-slide itanoh-static-story">
     <div class="story-box">
-        <img src="<?php echo base_url().'/'.$staticStory[1]; ?>" class="img-fluid w-100 img1" alt="<?php echo $staticStory[0]; ?>">
+        <img src="<?php //ho base_url().'/'.$staticStory[1]; ?>" class="img-fluid w-100 img1" alt="<?php echo $staticStory[0]; ?>">
     </div>
-    <span class="itanoh-story-label"><?php echo $staticStory[0]; ?></span>
-</div>
+    <span class="itanoh-story-label"><?php//cho $staticStory[0]; ?></span>
+</div> -->
 <?php }
 } ?>

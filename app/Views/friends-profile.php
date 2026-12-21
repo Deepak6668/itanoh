@@ -522,6 +522,7 @@ function storyDetail(id) {
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 <div class="swiper-div">
                     <div class="swiper swiperStory2">
+                        <div class="itanoh-story-progress" id="itanohStoryProgress" aria-hidden="true"></div>
                         <div class="swiper-wrapper" id="StorySlider2"></div>
                         <div class="swiper-button-prev"></div>
                         <div class="swiper-button-next"></div>

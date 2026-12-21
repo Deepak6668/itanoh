@@ -1,0 +1,27 @@
+---
+description: Schema changes go in migrations only; never alter the live/old database
+alwaysApply: true
+---
+
+# Database schema policy
+
+The live/old database must stay as-is. Do not run `ALTER`, `CREATE`, `DROP`, dumps, or `php spark migrate` against it unless the user explicitly asks.
+
+When adding a table or column:
+
+1. Add a CI4 migration in `app/Database/Migrations/`
+2. Add matching additive SQL in `app/Database/Migrations/sql/`
+3. Add a short entry in `docs/WORKLOG.md`
+4. Only **ADD** new tables/columns. Do not rename, drop, or change existing live columns.
+
+```php
+// ❌ BAD: mutate schema from a controller/helper, or edit the live DB by hand
+$db->query("ALTER TABLE `users` ADD COLUMN `foo` VARCHAR(20)");
+
+// ✅ GOOD: additive migration + SQL file; leave the live DB untouched
+if (!$this->db->fieldExists('foo', 'users')) {
+    $this->forge->addColumn('users', [
+        'foo' => ['type' => 'VARCHAR', 'constraint' => 20, 'null' => false, 'default' => ''],
+    ]);
+}
+```

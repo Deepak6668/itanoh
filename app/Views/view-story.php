@@ -50,10 +50,7 @@ if (isset($row) && !empty($row) && !empty($row->story)) {
             ?>
             <div class="swiper-slide">
                 <div class="story-box itanoh-story-slide">
-                    <video class="img-fluid w-100 img1" autoplay muted playsinline>
-                        <source src="<?= base_url() . '/' . $story->content ?>" type="video/mp4">
-                        Your browser does not support the video tag.
-                    </video>
+                    <video class="img-fluid w-100 img1" autoplay muted playsinline src="<?= base_url() . '/' . $story->content ?>"></video>
                     <div class="txt itanoh-story-overlay">
                         <?= $header ?>
                         <?= $footer ?>
